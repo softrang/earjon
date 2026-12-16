@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EARJON Phase 6 Browser Tests</title>
+</head>
+<body>
+    <main>
+        <h1>EARJON Phase 6</h1>
+        <div id="hydrate-root" data-earjon-mode="hybrid" data-earjon-component="Counter" data-earjon-state-id="hydrate-state"><button class="counter">Count: 3</button></div>
+        <script id="hydrate-state" type="application/json">{"mode":"hybrid","component":"Counter","props":{},"state":{"count":3}}</script>
+        <div id="mismatch-root"><p>Stale server output</p></div>
+        <div id="csr-root" data-earjon-mode="csr" data-earjon-component="Counter" data-earjon-state-id="csr-state"><p>Client-only output starts empty</p></div>
+        <script id="csr-state" type="application/json">{"mode":"csr","component":"Counter","props":{},"state":{"count":8}}</script>
+        <div id="ssr-root" data-earjon-mode="ssr" data-earjon-component="Counter" data-earjon-state-id="ssr-state"></div>
+        <script id="ssr-state" type="application/json">{"mode":"ssr","component":"Counter","props":{},"state":{"count":9}}</script>
+        <pre id="test-results">Running...</pre>
+    </main>
+    <script type="module" src="./phase6.js"></script>
+</body>
+</html>

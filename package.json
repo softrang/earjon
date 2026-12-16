@@ -1,0 +1,17 @@
+{
+    "name": "earjon-frontend-engine",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "Native ES-module frontend engine for EARJON",
+    "engines": {
+        "node": ">=20"
+    },
+    "scripts": {
+        "build": "node scripts/build.mjs",
+        "test": "node --test"
+    },
+    "devDependencies": {
+        "esbuild": "^0.28.2"
+    }
+}

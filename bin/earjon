@@ -1,0 +1,37 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+$autoloadCandidates = [
+    dirname(__DIR__) . '/vendor/autoload.php',
+    dirname(__DIR__, 3) . '/autoload.php',
+    dirname(__DIR__) . '/autoload.php',
+];
+$autoload = null;
+foreach ($autoloadCandidates as $candidate) {
+    if (is_file($candidate)) {
+        $autoload = $candidate;
+        break;
+    }
+}
+if ($autoload === null) {
+    fwrite(STDERR, "EARJON Composer autoload file was not found. Run composer install first.\n");
+    exit(1);
+}
+require $autoload;
+
+use Earjon\Console\ConsoleKernelFactory;
+use Earjon\Console\ProjectContext;
+use Earjon\Console\StreamOutput;
+
+try {
+    $project = new ProjectContext();
+    $kernel = ConsoleKernelFactory::create($project, __DIR__ . '/server-router.php');
+    $status = $kernel->run($argv, new StreamOutput(STDOUT));
+} catch (\Throwable $exception) {
+    fwrite(STDERR, 'EARJON error: ' . $exception->getMessage() . PHP_EOL);
+    $status = 1;
+}
+
+exit($status);

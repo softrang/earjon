@@ -1,0 +1,14 @@
+/vendor/
+/node_modules/
+/dist/.cache/
+/storage/logs/*
+!/storage/logs/.gitkeep
+.env
+.env.*
+!.env.example
+.phpunit.result.cache
+/storage/cache/
+/database/*.sqlite
+/database/*.sqlite-*
+*.log
+*.tmp
