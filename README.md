@@ -1,43 +1,242 @@
 # EARJON
 
-EARJON is an independent full-stack framework built with PHP and native JavaScript ES modules.
+### Independent Full-Stack Framework for PHP & Native JavaScript
+
+**EARJON** is an independent full-stack framework built with PHP and native JavaScript ES modules. It provides a unified development foundation for building modern web applications with server-side rendering, client-side rendering, hydration, REST APIs, database management, authentication, and application infrastructure.
+
+EARJON combines a structured PHP backend with a dependency-free JavaScript frontend engine, offering developers flexibility, performance, and control over their application architecture.
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Requirements](#requirements)
+- [Project Status](#project-status)
+- [Installation](#installation)
+- [Getting Started](#getting-started)
+- [Application Core](#application-core)
+- [Dependency Container](#dependency-container)
+- [Routing and MVC](#routing-and-mvc)
+- [Database and ORM](#database-and-orm)
+- [JavaScript Engine](#javascript-engine)
+- [SSR, CSR and Hydration](#ssr-csr-and-hydration)
+- [REST API](#rest-api)
+- [Authentication and Security](#authentication-and-security)
+- [Cache, Events, Queues and Storage](#cache-events-queues-and-storage)
+- [CLI and Project Scaffolding](#cli-and-project-scaffolding)
+- [Plugin System](#plugin-system)
+- [Testing and Performance](#testing-and-performance)
+- [Production Deployment](#production-deployment)
+- [Documentation](#documentation)
+- [Known Limitations](#known-limitations)
+- [License](#license)
+
+---
+
+## Overview
+
+EARJON is designed to provide a complete application development foundation without requiring a separate JavaScript runtime framework.
+
+Its architecture combines:
+
+- PHP 8.4+ application infrastructure.
+- Native JavaScript ES modules.
+- Dependency injection and service providers.
+- MVC-oriented routing and controller dispatch.
+- Database abstraction and ORM.
+- Server-side and client-side rendering.
+- RESTful API development.
+- Authentication and authorization.
+- Application security middleware.
+- Caching, events, queues, and file storage.
+- CLI tools and project scaffolding.
+
+The framework supports multiple rendering strategies, allowing developers to choose the rendering approach that best suits their applications.
+
+## Key Features
+
+| Feature | Description |
+|---|---|
+| Application Core | Structured application lifecycle and service providers |
+| Dependency Container | PSR-11-compatible dependency resolution |
+| Routing | HTTP routing, middleware and controller dispatch |
+| MVC | Controllers and PHP-based view rendering |
+| Database | SQLite, MySQL and PostgreSQL support |
+| Query Builder | Fluent and parameterized SQL queries |
+| ORM | Active Record models and relationships |
+| JavaScript Engine | Native ES modules and reactive components |
+| SSR / CSR | Server-side and client-side rendering |
+| Hydration | Server-rendered markup hydration |
+| REST API | JSON responses and resource controllers |
+| Authentication | Session-backed authentication |
+| Authorization | Named policies and middleware |
+| Security | CSRF, CORS, validation and security headers |
+| Cache | Named cache stores and TTL support |
+| Events | Event dispatcher with listener priorities |
+| Queues | Job dispatching and queue workers |
+| Filesystem | Confined local filesystem storage |
+| CLI | Application scaffolding and code generators |
+| Plugins | Extensible server-side plugin architecture |
+| Testing | PHP and JavaScript test suites |
+
+---
 
 ## Requirements
 
-- PHP 8.4 or newer
-- Composer
-- PDO and the PDO driver for the configured database (`pdo_sqlite`, `pdo_mysql`, or `pdo_pgsql`)
-- Node.js 20 or newer to run JavaScript tests and build the frontend engine (esbuild is build-time only; there are no runtime npm dependencies)
+Before working with EARJON, ensure that your development environment meets the following requirements.
 
-EARJON is currently an unreleased framework project. Its APIs and package availability are not yet covered by a stable release commitment. See the [architecture overview](docs/architecture.md), [changelog](CHANGELOG.md), and [release checklist](docs/release-checklist.md).
+- **PHP:** 8.4 or newer.
+- **Composer:** Required for dependency management and autoloading.
+- **PDO:** Required for database connectivity.
+- **PDO Drivers:** `pdo_sqlite`, `pdo_mysql`, or `pdo_pgsql`, depending on the configured database.
+- **Node.js:** 20 or newer.
+- **npm:** Required for JavaScript development dependencies, testing and frontend builds.
 
-## Installation status
+Node.js and npm are development-time requirements for running JavaScript tests and building the frontend engine. The framework does not require npm packages at application runtime.
 
-The selected Composer package name is `earjon/earjon`. EARJON is not yet hosted in a Git repository or published to Packagist, so `composer require earjon/earjon` is **not currently available**. Packagist search and the exact package endpoint currently show no listing; vendor-account registration/ownership must still be confirmed by maintainers before publication.
+---
 
-After maintainers confirm the Packagist vendor account and publish the package, install it in an application with:
+## Project Status
 
-```sh
+<badge color="warning">Pre-release / Unreleased</badge>
+
+EARJON is currently an unreleased framework project.
+
+Its APIs and package availability are not yet covered by a stable release commitment.
+
+The selected Composer package name is:
+
+```text
+earjon/earjon
+```
+
+The framework's intended repository and distribution information should be verified against the official GitHub and Packagist publication status before installation.
+
+### Installation Availability
+
+The following command is the intended installation method after a compatible package release becomes available:
+
+```bash
 composer require earjon/earjon
 ```
 
-For framework development, work from a source checkout and install its development dependencies:
+Generated applications currently require:
 
-```sh
+```json
+{
+    "require": {
+        "earjon/earjon": "^1.0"
+    }
+}
+```
+
+This version constraint will only resolve when a compatible stable release is published or an appropriate development VCS repository is configured.
+
+---
+
+## Installation
+
+### 1. Clone the Source Repository
+
+If you have access to the EARJON source repository:
+
+```bash
+git clone https://github.com/softrang/earjon.git
+```
+
+Navigate into the project directory:
+
+```bash
+cd earjon
+```
+
+### 2. Install PHP Dependencies
+
+```bash
 composer install --no-interaction
-composer test
+```
+
+### 3. Install JavaScript Dependencies
+
+```bash
 npm ci
+```
+
+### 4. Run the Test Suites
+
+PHP tests:
+
+```bash
+composer test
+```
+
+JavaScript tests:
+
+```bash
 npm test
+```
+
+### 5. Build the JavaScript Engine
+
+```bash
 npm run build
 ```
 
-The framework's CLI is available in this checkout as `php bin/earjon list`. Generated applications currently require `earjon/earjon:^1.0`; this constraint will only resolve after a compatible stable release or an explicitly configured development VCS repository is available. The framework source autoloads through Composer's `Earjon\\` PSR-4 mapping; no manual copying of framework files is needed after a successful Composer installation.
+The browser-targeted ESM distribution is generated at:
 
-## Application core
+```text
+dist/
+├── earjon.js
+└── earjon.js.map
+```
 
-The application owns a PSR-11-compatible dependency container and registers service providers before boot:
+The build bundles the framework's JavaScript engine, not an application-specific entry point. Applications must provide their own startup module.
+
+---
+
+## Getting Started
+
+After installing EARJON in an application, initialize the application using its core application class.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+use Earjon\Application\Application;
+
+$application = new Application();
+
+$application->boot();
+```
+
+The application lifecycle supports service provider registration before booting.
+
+For development, the framework CLI can be accessed using:
+
+```bash
+php bin/earjon list
+```
+
+When installed through Composer in another application:
+
+```bash
+php vendor/bin/earjon list
+```
+
+---
+
+## Application Core
+
+EARJON provides an application core responsible for managing the application lifecycle and service registration.
+
+Applications can register service providers to organize their dependencies and initialization logic.
+
+```php
+<?php
+
 use Earjon\Application\Application;
 use Earjon\Application\ServiceProviderInterface;
 use Earjon\Container\ContainerInterface;
@@ -46,121 +245,397 @@ final class AppServiceProvider implements ServiceProviderInterface
 {
     public function register(ContainerInterface $container): void
     {
-        $container->singleton(Clock::class, SystemClock::class);
+        $container->singleton(
+            Clock::class,
+            SystemClock::class
+        );
     }
 
     public function boot(ContainerInterface $container): void
     {
-        // Perform provider initialization after all providers have registered.
+        // Initialize services after registration.
     }
 }
 
 $application = new Application();
+
 $application->register(AppServiceProvider::class);
+
 $application->boot();
 
 $clock = $application->container()->get(Clock::class);
 ```
 
-Providers register dependencies before boot hooks run. Booting is idempotent; if a provider boot hook throws, the exception is propagated and a later retry skips providers that already completed successfully.
+### Service Provider Lifecycle
 
-The container supports transient bindings, shared singleton bindings, prebuilt instances, automatic constructor injection, and explicit runtime constructor parameters with `make()`. Constructor parameters without a class type or default must be supplied explicitly.
+EARJON follows a structured provider lifecycle:
 
-## Tests
+1. Register application service providers.
+2. Register dependencies and bindings.
+3. Boot providers after registration is complete.
+4. Resolve application services through the container.
 
-```sh
-composer test
-```
+Booting is idempotent. If a provider boot hook throws an exception, the exception is propagated. A subsequent retry skips providers that have already completed successfully.
+
+---
+
+## Dependency Container
+
+EARJON includes a PSR-11-compatible dependency container.
+
+Supported capabilities include:
+
+- Transient service bindings.
+- Shared singleton bindings.
+- Prebuilt service instances.
+- Automatic constructor dependency injection.
+- Explicit runtime constructor parameters through `make()`.
+
+Constructor parameters without a class type or default value must be provided explicitly.
+
+---
 
 ## Routing and MVC
 
-Register the routing provider to make the router available through the application container:
+EARJON provides an HTTP routing system with controller dispatch, middleware support and PHP view rendering.
+
+### Register the Routing Provider
 
 ```php
+<?php
+
 use Earjon\Application\Application;
 use Earjon\Http\Request;
-use Earjon\Http\Response;
 use Earjon\Routing\Router;
 use Earjon\Routing\RoutingServiceProvider;
 
 $application = new Application();
+
 $application->register(RoutingServiceProvider::class);
+
 $application->boot();
 
 $router = $application->container()->get(Router::class);
+
 $router->get('/users/{id}', [UserController::class, 'show']);
 
-$response = $router->dispatch(Request::create('GET', '/users/42'));
+$response = $router->dispatch(
+    Request::create('GET', '/users/42')
+);
 ```
 
-Route actions receive the request first, followed by path parameters in declaration order, and must return an EARJON `Response`. Controller instances are resolved from the container, including constructor dependencies. The router supports common HTTP verbs, nested prefixed groups, named path parameters, 404/405 responses, and global, group, and route middleware. Middleware implements `Earjon\Routing\MiddlewareInterface`.
+### Routing Features
 
-PHP views can be rendered with `Earjon\View\Renderer`. Configure its constructor with the trusted views directory; use dot or slash notation for template names and `render($view, $data, $layout)` for layouts. Templates are PHP files and therefore should only contain application-controlled code. Escape dynamic text with `$this->escape($value)`.
+- Common HTTP methods.
+- Named path parameters.
+- Nested route groups.
+- Route prefixes.
+- Controller-based dispatch.
+- Dependency injection into controllers.
+- Global, group and route middleware.
+- 404 and 405 HTTP responses.
+- Route parameter handling.
 
-Phase 3 introduced in-process HTTP request/response objects, routing, middleware, controller dispatch, and PHP view rendering. The CLI's `earjon serve` command was added in Phase 10 and uses PHP's built-in development server. Do not use that server for production deployments; configure a production web server with `public/` as its document root and route application requests to `public/index.php`.
+Route actions receive the request first, followed by path parameters in declaration order, and must return an EARJON `Response`.
 
-## Database, query builder, and ORM
-
-Configure named PDO connections and register the database provider:
+Middleware implements:
 
 ```php
+Earjon\Routing\MiddlewareInterface
+```
+
+### PHP View Rendering
+
+EARJON provides `Earjon\View\Renderer` for rendering PHP templates.
+
+Features include:
+
+- Trusted views directory configuration.
+- Dot and slash notation for view names.
+- Layout support.
+- Dynamic data passing.
+- Explicit output escaping.
+
+Example:
+
+```php
+$renderer->render(
+    'users.profile',
+    ['user' => $user],
+    'layouts.app'
+);
+```
+
+Escape dynamic content using:
+
+```php
+$this->escape($value);
+```
+
+Templates are PHP files and should only contain application-controlled code.
+
+---
+
+## Database and ORM
+
+EARJON includes a PDO-based database layer supporting multiple database engines.
+
+### Supported Databases
+
+| Database | Driver |
+|---|---|
+| SQLite | `sqlite` |
+| MySQL | `mysql` |
+| PostgreSQL | `pgsql` / `postgres` |
+
+### Database Configuration
+
+Register the database service provider:
+
+```php
+<?php
+
 use Earjon\Application\Application;
 use Earjon\Database\ConnectionManager;
 use Earjon\Database\DatabaseServiceProvider;
 
 $application = new Application();
-$application->register(new DatabaseServiceProvider([
-    'primary' => ['driver' => 'sqlite', 'database' => __DIR__ . '/earjon.sqlite'],
-], 'primary'));
+
+$application->register(
+    new DatabaseServiceProvider([
+        'primary' => [
+            'driver' => 'sqlite',
+            'database' => __DIR__ . '/earjon.sqlite',
+        ],
+    ], 'primary')
+);
+
 $application->boot();
 
-$database = $application->container()->get(ConnectionManager::class)->connection();
+$database = $application->container()
+    ->get(ConnectionManager::class)
+    ->connection();
+```
+
+### Query Builder
+
+EARJON provides a fluent query builder.
+
+```php
 $users = $database->table('users')
     ->where('active', true)
     ->orderBy('id')
     ->paginate(1, 25);
 ```
 
-Connection settings support `sqlite`, `mysql`, and `pgsql` (also `postgres`); MySQL and PostgreSQL require their respective PDO extensions. SQL values are bound parameters. Table and column names are validated and quoted for each dialect. Unbounded `update()` and `delete()` operations are rejected unless a `where()` condition is added.
+### Database Security
 
-`SchemaBuilder` provides portable table creation helpers. Implement `MigrationInterface` for `up()`/`down()` migrations and pass migration instances to `MigrationRunner::migrate()` or `rollback()`. Migration methods receive a connection for additional driver-specific DDL. Implement `SeederInterface` and pass seeder instances to `SeederRunner`; each seeder runs in a transaction.
+- SQL values use bound parameters.
+- Table and column identifiers are validated and quoted according to the database dialect.
+- Unbounded `update()` operations are rejected without a `where()` condition.
+- Unbounded `delete()` operations are rejected without a `where()` condition.
 
-Models extend `Earjon\Database\ORM\Model`, declare `$table` and `$fillable`, and can opt into `$timestamps` and `$softDeletes`. `Model::query($connection)` provides filtering, relations (`hasMany`/`belongsTo`), and pagination. Database connections can register `QueryExecuted` listeners for SQL execution timing and row counts.
+### Schema Builder and Migrations
 
-Phase 4 provides the PDO connection manager, SQLite/MySQL/PostgreSQL dialects, query builder, basic active-record ORM and relationships, pagination, soft deletes, schema helpers, migration runner, seeders, transactions, and query events. Native PostgreSQL execution was not available in the local PHP installation; only its dialect SQL and generated-ID path are covered locally.
+`SchemaBuilder` provides portable table creation helpers.
 
-## JavaScript engine
+Migrations implement:
 
-The dependency-free frontend engine is available from `js/core/index.js` as native ES modules. It includes reactive state and scheduling, components and lifecycle hooks, a safe DOM renderer, event delegation, a component registry, application plugins and provided services, a browser history router, an HTTP client, form serialization and validation, and configurable error handlers.
+```php
+MigrationInterface
+```
 
-```js
-import { createApp, defineComponent, h } from './js/core/index.js';
+Each migration provides:
+
+```php
+up()
+down()
+```
+
+Execute migrations through:
+
+```php
+MigrationRunner::migrate()
+MigrationRunner::rollback()
+```
+
+Migration methods receive a database connection for additional driver-specific DDL.
+
+### Database Seeders
+
+Implement:
+
+```php
+SeederInterface
+```
+
+Seeders execute through `SeederRunner` and each seeder runs within a transaction.
+
+### ORM
+
+EARJON includes a basic Active Record ORM.
+
+Models extend:
+
+```php
+Earjon\Database\ORM\Model
+```
+
+Example:
+
+```php
+<?php
+
+use Earjon\Database\ORM\Model;
+
+final class User extends Model
+{
+    protected string $table = 'users';
+
+    protected array $fillable = [
+        'name',
+        'email',
+    ];
+}
+```
+
+Supported ORM capabilities include:
+
+- Model queries.
+- Fillable attributes.
+- Timestamps.
+- Soft deletes.
+- `hasMany()` relationships.
+- `belongsTo()` relationships.
+- Pagination.
+
+Database connections can also register `QueryExecuted` listeners for SQL execution timing and row counts.
+
+---
+
+## JavaScript Engine
+
+EARJON includes a dependency-free frontend engine built with native JavaScript ES modules.
+
+The engine is available from:
+
+```text
+js/core/index.js
+```
+
+### Core Capabilities
+
+- Reactive state management.
+- Reactive scheduling.
+- Component definitions.
+- Component lifecycle hooks.
+- Safe DOM rendering.
+- Event delegation.
+- Component registry.
+- Application plugins.
+- Provided application services.
+- Browser history routing.
+- HTTP client.
+- Form serialization.
+- Form validation.
+- Configurable error handlers.
+
+### Example: Create a Component
+
+```javascript
+import {
+    createApp,
+    defineComponent,
+    h
+} from './js/core/index.js';
 
 const Counter = defineComponent({
     setup() {
-        return { count: 0 };
+        return {
+            count: 0
+        };
     },
+
     render({ state }) {
-        return h('button', {
-            onClick: () => state.count++,
-        }, `Count ${state.count}`);
+        return h(
+            'button',
+            {
+                onClick: () => state.count++,
+            },
+            `Count ${state.count}`
+        );
     },
 });
 
 createApp(Counter).mount('#app');
 ```
 
-`h()` renders text as text nodes and does not accept inline event attributes, unsafe URL schemes, scripts, stylesheets, or raw HTML properties. The `html` tagged template supports safe dynamic text and primitive attributes; it rejects unsafe URLs and executable/embedded elements. Use vnode event props such as `onClick` for event binding. Do not treat framework rendering as a substitute for validating data on the server.
+### Rendering Security
 
-Run the JavaScript unit suite with `npm test`. A browser integration fixture is available at `tests/browser/phase5.html`; serve the project root over HTTP and open that page in a modern browser to exercise DOM rendering, components, navigation, forms, and HTTP behavior.
+EARJON's JavaScript rendering engine is designed with safe DOM handling.
 
-Build the framework's browser-targeted native ES-module distribution with `npm ci` followed by `npm run build`. The minified ESM bundle and external source map are written to `dist/earjon.js` and `dist/earjon.js.map`. This bundles the framework engine, not an application-specific entry point, and it does not auto-mount an app. Copy the bundle into the application's public asset directory and import it from the app's own startup module. No JavaScript runtime package is required.
+- `h()` renders text as text nodes.
+- Inline event attributes are not accepted.
+- Unsafe URL schemes are rejected.
+- Scripts and stylesheets are not accepted as ordinary rendered elements.
+- Raw HTML properties are not accepted.
+- Event handling uses vnode event properties such as `onClick`.
 
-## SSR, CSR, and hydration
+The `html` tagged template supports safe dynamic text and primitive attributes while rejecting unsafe URLs and executable or embedded elements.
 
-`Earjon\Rendering\ServerRenderer` renders safe PHP component trees and complete HTML documents. `ServerNode` only permits safe elements, attributes, and escaped text; implement `ServerComponentInterface` for PHP-rendered components. The document renderer embeds the selected mode and JSON-escaped props/state for client startup, plus optional SEO metadata and an ES-module URL:
+Client-side rendering does not replace server-side input validation.
+
+### Build Distribution
+
+Run:
+
+```bash
+npm ci
+npm run build
+```
+
+Output:
+
+```text
+dist/earjon.js
+dist/earjon.js.map
+```
+
+The generated bundle is intended for browser applications and does not automatically mount an application.
+
+---
+
+## SSR, CSR and Hydration
+
+EARJON supports multiple rendering strategies through its PHP rendering system and native JavaScript engine.
+
+### Supported Rendering Modes
+
+| Mode | Description |
+|---|---|
+| SSR | Server-side rendering |
+| CSR | Client-side rendering |
+| HYBRID | Server rendering with client hydration |
+
+### Server-Side Rendering
+
+EARJON provides:
 
 ```php
+Earjon\Rendering\ServerRenderer
+```
+
+Server-rendered components implement:
+
+```php
+ServerComponentInterface
+```
+
+Example:
+
+```php
+<?php
+
 use Earjon\Http\Response;
 use Earjon\Rendering\RenderingMode;
 use Earjon\Rendering\ServerComponentInterface;
@@ -168,151 +643,718 @@ use Earjon\Rendering\ServerNode;
 use Earjon\Rendering\ServerRenderer;
 
 $component = new class implements ServerComponentInterface {
-    public function render(array $props, array $state): ServerNode|string|int|float|bool|array|null
-    {
-        return ServerNode::element('h1', [], [$state['title']]);
+
+    public function render(
+        array $props,
+        array $state
+    ): ServerNode|string|int|float|bool|array|null {
+        return ServerNode::element(
+            'h1',
+            [],
+            [$state['title']]
+        );
     }
 };
 
 $renderer = new ServerRenderer();
-$body = $renderer->renderComponent($component, [], ['title' => 'Welcome']);
+
+$body = $renderer->renderComponent(
+    $component,
+    [],
+    ['title' => 'Welcome']
+);
+
 $html = $renderer->renderPage($body, [
     'mode' => RenderingMode::HYBRID,
     'component' => 'WelcomePage',
     'state' => ['title' => 'Welcome'],
-    'seo' => ['title' => 'Welcome to EARJON', 'description' => 'Framework documentation'],
+    'seo' => [
+        'title' => 'Welcome to EARJON',
+        'description' => 'Framework documentation',
+    ],
     'script' => '/assets/app.js',
 ]);
+
 $response = Response::html($html);
 ```
 
-`renderPage()` accepts trusted rendered HTML, such as output from the existing PHP view renderer or `renderComponent()`. Use `CSR` to emit an empty mount root, `SSR` to render only on the server, or `HYBRID` to render server markup and hydrate it. A client module URL may be configured for CSR and hybrid pages, but is rejected for SSR-only pages. The PHP router defaults to SSR and supports fluent per-route configuration via `setRenderingMode(RenderingMode::HYBRID)`; HTML route responses include the `x-earjon-render-mode` header.
+### Rendering Behaviour
 
-For a hybrid route, register the matching native JavaScript component and call `hydrateApp(Component, '#app', { componentName: 'WelcomePage' })`. The client restores the JSON state, checks the rendered tree against server HTML, preserves matching DOM nodes and attaches event handlers. A mismatch triggers a full client render. CSR routes use the same helper and mount client-side; SSR-only routes deliberately refuse client startup. `readHydrationState(root)` is also available for custom startup flows.
+- **CSR:** Generates an empty client mount root.
+- **SSR:** Renders HTML on the server.
+- **HYBRID:** Renders server markup and hydrates it on the client.
 
-Use `lazyComponent()` to defer native module imports and deduplicate concurrent loads:
+The PHP router defaults to SSR and supports fluent per-route rendering configuration:
 
-```js
+```php
+setRenderingMode(RenderingMode::HYBRID)
+```
+
+HTML route responses include:
+
+```text
+x-earjon-render-mode
+```
+
+### Client Hydration
+
+For hybrid routes, register the corresponding JavaScript component and hydrate the server-rendered markup:
+
+```javascript
+hydrateApp(
+    Component,
+    '#app',
+    {
+        componentName: 'WelcomePage'
+    }
+);
+```
+
+Hydration restores JSON state, checks the rendered component tree against the server markup, preserves matching DOM nodes and attaches event handlers.
+
+If a mismatch occurs, EARJON performs a full client-side render.
+
+### Lazy Components
+
+The JavaScript engine also supports lazy component loading:
+
+```javascript
 import { lazyComponent } from './js/core/index.js';
 
-const loadReportsPage = lazyComponent(() => import('./pages/ReportsPage.js'));
+const loadReportsPage = lazyComponent(
+    () => import('./pages/ReportsPage.js')
+);
+
 const ReportsPage = await loadReportsPage();
 ```
 
-The browser hydration fixture is `tests/browser/phase6.html`; the PHP-to-browser SSR integration fixture is `tests/browser/phase6-ssr.php`. Serve the project root over HTTP to run either fixture.
+Concurrent component loads are deduplicated.
 
-## REST APIs and HTTP communication
+---
 
-`Router::apiResource()` registers the standard `index`, `store`, `show`, `update`, and `destroy` controller actions for GET/POST/PUT/PATCH/DELETE. Add `ApiMiddleware` to a route group for JSON `Accept` negotiation and consistent conversion of `HttpException` failures:
+## REST API
+
+EARJON provides REST API development capabilities through its routing and API components.
+
+### API Resource Routing
+
+`Router::apiResource()` registers standard resource actions:
+
+| HTTP Method | Action |
+|---|---|
+| GET | index |
+| POST | store |
+| GET | show |
+| PUT / PATCH | update |
+| DELETE | destroy |
+
+### API Example
 
 ```php
+<?php
+
 use Earjon\Api\ApiMiddleware;
 use Earjon\Api\ApiResponder;
 use Earjon\Http\Request;
 use Earjon\Routing\Router;
 
 $api = new ApiResponder();
-$router->group('/api/v1', function (Router $router) use ($api): void {
-    $router->apiResource('/users', UserApiController::class);
-    $router->post('/echo', static function (Request $request) use ($api) {
-        return $api->success($request->json());
-    });
-}, new ApiMiddleware($api));
+
+$router->group(
+    '/api/v1',
+    function (Router $router) use ($api): void {
+
+        $router->apiResource(
+            '/users',
+            UserApiController::class
+        );
+
+        $router->post('/echo', static function (
+            Request $request
+        ) use ($api) {
+
+            return $api->success($request->json());
+        });
+
+    },
+    new ApiMiddleware($api)
+);
 ```
 
-`Request::json()` accepts `application/json` and `+json` media types, decodes the body, and raises typed 400/415 `HttpException`s for malformed or unsupported input. `ApiResponder` produces `{data, meta}` success envelopes, pagination metadata, 201/Location creation responses, 204 no-content responses, and structured JSON errors. Controllers can throw `HttpException` to return a specific status, code, message, and details through the API middleware.
+### API Features
 
-The native JavaScript `ApiClient` wraps the existing `HttpClient`, unwraps success envelopes, and maps structured error envelopes to `ApiError` while retaining the HTTP status and response. For example:
+- JSON request handling.
+- JSON response envelopes.
+- Resource controllers.
+- Pagination metadata.
+- Structured error responses.
+- HTTP status handling.
+- Creation responses with 201 and Location headers.
+- 204 no-content responses.
+- Typed HTTP exceptions.
 
-```js
+`Request::json()` supports `application/json` and `+json` media types.
+
+Malformed or unsupported request content produces typed 400 or 415 HTTP exceptions.
+
+### JavaScript API Client
+
+EARJON includes a native JavaScript `ApiClient`.
+
+```javascript
 import { ApiClient } from './js/core/index.js';
 
-const api = new ApiClient({ baseURL: `${location.origin}/api/v1/` });
+const api = new ApiClient({
+    baseURL: `${location.origin}/api/v1/`
+});
+
 const users = await api.get('users');
 ```
 
-The API unit coverage is in `tests/Unit/ApiTest.php`; browser-side HTTP communication checks are in `tests/browser/phase7.html`.
+The client unwraps successful API envelopes and converts structured error responses into `ApiError` instances while preserving HTTP status and response information.
 
-## Authentication, authorization, and security
+---
 
-Phase 8 adds session-backed authentication and named authorization policies. Implement `AuthenticatableInterface` and `UserProviderInterface` for the application’s user model and provider, then construct `AuthManager` with those adapters, a `SessionInterface`, and `PasswordHasher`. `NativeSessionManager` configures strict, cookie-only sessions with HttpOnly and SameSite cookies; its secure-cookie default is intended for HTTPS, so local HTTP development must explicitly opt into `secure: false`. `SameSite=None` is rejected unless secure cookies are enabled. Authentication regenerates the session ID on login.
+## Authentication and Security
 
-Use `AuthMiddleware` to require an authenticated user and `Authorizer::define()` with `AuthorizationMiddleware` (or `authorize()`) to enforce server-side policies. Authorization is denied when a policy is not registered. Passwords should only be stored as output from `PasswordHasher::hash()`; use `verify()` to check credentials and `needsRehash()` when upgrading stored hashes.
+EARJON provides session-backed authentication, authorization policies and security middleware.
 
-`CsrfTokenManager` issues a session-bound token for forms, and `CsrfMiddleware` requires it in `X-CSRF-Token` for unsafe HTTP methods. `SecurityHeadersMiddleware` adds restrictive defaults while preserving headers explicitly set by the application. `CorsMiddleware` requires an explicit origin allowlist; wildcard origins cannot be combined with credentials. Configure methods and request headers narrowly.
+### Authentication
 
-`RateLimitMiddleware` accepts an interchangeable `RateLimitStoreInterface`. The bundled `InMemoryRateLimitStore` is process-local and suitable only for development or single-process deployments; use a shared store for multiple workers or servers. The default identity reads the `client_ip` request attribute and falls back to `anonymous`; only populate that attribute from a trusted proxy-aware server adapter. `Validator` returns declared, validated fields and raises a 422 `ValidationException`; `UploadedFileValidator` verifies PHP upload authenticity, size, and content-detected MIME type rather than trusting the browser-supplied type.
+Authentication uses:
 
-Phase 8 unit coverage is in `tests/Unit/SecurityTest.php`. Configure and compose these middleware with the router for each application; they are not enabled globally by default.
+- `AuthManager`
+- `AuthenticatableInterface`
+- `UserProviderInterface`
+- `SessionInterface`
+- `PasswordHasher`
+- `NativeSessionManager`
 
-## Cache, events, queues, and file storage
+`NativeSessionManager` supports strict, cookie-only sessions with HttpOnly and SameSite cookie configuration.
 
-Phase 9 adds a named `CacheManager`, an event dispatcher, a queue manager, and a confined local filesystem adapter. Cache stores implement `CacheStoreInterface`; `FileCacheStore` stores JSON-serializable values with optional TTLs. The cache root should be a private application directory:
+Authentication regenerates the session ID after login.
+
+The secure-cookie default is intended for HTTPS. Local HTTP development must explicitly configure:
 
 ```php
+secure: false
+```
+
+`SameSite=None` is rejected unless secure cookies are enabled.
+
+### Authorization
+
+EARJON supports named authorization policies through:
+
+```php
+Authorizer::define()
+```
+
+Use `AuthorizationMiddleware` or `authorize()` to enforce application policies.
+
+Unregistered authorization policies are denied by default.
+
+### Password Security
+
+Use:
+
+```php
+PasswordHasher::hash()
+PasswordHasher::verify()
+PasswordHasher::needsRehash()
+```
+
+Passwords should only be stored as output from the password hashing system.
+
+### CSRF Protection
+
+EARJON provides:
+
+```php
+CsrfTokenManager
+CsrfMiddleware
+```
+
+Unsafe HTTP methods require a session-bound CSRF token in:
+
+```text
+X-CSRF-Token
+```
+
+### Additional Security Features
+
+- Security response headers.
+- CORS origin allowlists.
+- Rate limiting.
+- Request validation.
+- Uploaded file validation.
+- Trusted proxy-aware client IP handling.
+- Production-safe exception responses.
+
+### Important Security Considerations
+
+The bundled `InMemoryRateLimitStore` is process-local and suitable only for development or single-process deployments.
+
+Multiple workers or servers require a shared rate-limit store.
+
+The default rate-limit identity reads the `client_ip` request attribute and falls back to `anonymous`. Populate this attribute only through a trusted proxy-aware server adapter.
+
+`UploadedFileValidator` verifies PHP upload authenticity, file size and content-detected MIME type instead of trusting browser-supplied MIME information.
+
+Security middleware must be explicitly configured and composed with the application router. These protections are not automatically enabled globally.
+
+---
+
+## Cache, Events, Queues and Storage
+
+EARJON provides application infrastructure components for caching, event dispatching, job execution and local file storage.
+
+### Cache
+
+EARJON provides:
+
+- `CacheManager`
+- `CacheStoreInterface`
+- `FileCacheStore`
+
+Example:
+
+```php
+<?php
+
 use Earjon\Cache\CacheManager;
 use Earjon\Cache\FileCacheStore;
 
 $cache = new CacheManager([
-    'default' => new FileCacheStore(__DIR__ . '/storage/cache'),
+    'default' => new FileCacheStore(
+        __DIR__ . '/storage/cache'
+    ),
 ]);
-$profile = $cache->remember('profile:42', fn () => ['name' => 'Ada'], 300);
+
+$profile = $cache->remember(
+    'profile:42',
+    fn () => ['name' => 'Ada'],
+    300
+);
 ```
 
-`CacheManager` provides `get`, `put`, `has`, `delete`, `clear`, and `remember`; pass a store name as the final argument when selecting a configured non-default store. `EventDispatcher::listen(EventClass::class, $listener, $priority)` registers listeners for an event class, its parent classes, and implemented interfaces. Higher priorities run first; listener exceptions propagate and stop the dispatch.
+Supported cache operations:
 
-`QueueManager` dispatches `JobInterface` jobs and can run a bounded number with `work($maxJobs)`. The default `InMemoryQueue` is process-local, non-durable, and does not retry; a job is removed before it runs, and its exception propagates. There is no bundled persistent queue or shared rate-limit adapter. `JobInterface` accepts live PHP objects without a safe serialization/payload contract, so do not persist jobs with PHP serialization. Implement `QueueInterface` and `RateLimitStoreInterface` using a durable queue and shared atomic store before using these features across workers or servers.
+```text
+get()
+put()
+has()
+delete()
+clear()
+remember()
+```
 
-`LocalFilesystem` implements `FilesystemInterface` with read, write, size, existence, and delete operations. Paths must be relative to the configured root; traversal, absolute paths, and symbolic-link files are rejected. Keep the storage root writable only by trusted application processes to avoid filesystem races. `CacheServiceProvider`, `EventServiceProvider`, `QueueServiceProvider`, and `FilesystemServiceProvider` register these services with the application container.
+Cache stores can be selected by name when multiple stores are configured.
 
-Phase 9 unit coverage is in `tests/Unit/InfrastructureTest.php`.
+### Events
 
-## CLI, project scaffolding, and plugins
+EARJON includes an event dispatcher supporting:
 
-The Composer package exposes `bin/earjon`; run it with `php vendor/bin/earjon` on Windows or when the executable shim is unavailable. `list` and `help` show commands. `earjon new <directory>` creates an application scaffold with a front controller, routes, service providers, Composer/NPM manifests, and storage directories. From a project root, `earjon serve` starts PHP’s development server on `127.0.0.1:8000`; use `--host` and `--port` to override it.
+- Event class listeners.
+- Parent class listeners.
+- Interface listeners.
+- Listener priorities.
+- Cached priority-ordered listener resolution.
 
-The built-in server is for local development only. The generated scaffold is a starting point, not a production deployment configuration; review its database, security middleware, storage permissions, and environment-specific settings before deployment.
+Higher-priority listeners execute first.
 
-### Production deployment checklist
+Listener exceptions propagate and stop event dispatch.
 
-- Configure Apache or Nginx with the generated application's `public/` directory as its only document root and route application requests to `public/index.php`. Never expose the project root, `vendor/`, `.env`, storage, or database files. Do not use `earjon serve` in production.
-- Run PHP-FPM or another supported production PHP SAPI with `display_errors=Off` and `log_errors=On`. Protect and rotate the PHP error log; the generated exception boundary returns generic response text and logs exception details server-side.
-- Supply secrets through the process environment or a protected deployment secret manager. The scaffold's `.env.example` contains placeholders/defaults only; `.env` is ignored by Git. Set `APP_ENV=production` and review `DB_CONNECTION`, `DB_DATABASE`, `DB_HOST`, `DB_PORT`, `DB_USERNAME`, and `DB_PASSWORD` for the chosen engine.
-- Enforce HTTPS, configure secure session cookies, explicitly compose authentication/authorization/CSRF/security-header middleware, and only trust client IP headers from known proxies. Configure a shared rate-limit store before using multiple workers.
-- Restrict write access to required storage directories, back up databases, test migrations and rollback on the deployed database engine, and configure health checks, process supervision, log retention, and deployment rollback.
-- The bundled queue and rate-limit store are process-local. Provide durable/shared adapters for production workloads. No mail subsystem is currently implemented.
+### Queues
 
-The generated bootstrap loads an optional project-root `.env` after Composer autoloading. Existing process variables (and pre-existing `$_ENV`/`$_SERVER` values) take precedence; file values are copied to `getenv()` and `$_ENV`. The parser accepts `KEY=value`, optional `export`, single/double-quoted literal values, and unquoted inline comments. It does not expand variables or process escapes; duplicate keys and malformed entries are rejected. `.env.example` contains only non-secret development defaults, and `.env` is ignored by Git.
+EARJON provides:
 
-Generated database settings use `DB_CONNECTION` (`sqlite`, `mysql`, or `pgsql`) and `DB_DATABASE`; SQLite paths are resolved relative to the project root unless absolute. MySQL/PostgreSQL also accept `DB_HOST`, `DB_PORT`, `DB_USERNAME`, and `DB_PASSWORD`. Provide production values through the process environment or a protected deployment secret mechanism, not a committed `.env`. The generated exception boundary always returns generic error text and sends exception details to PHP's error log; configure protected server-side logging and disable PHP error display in production.
+```php
+QueueManager
+JobInterface
+QueueInterface
+InMemoryQueue
+```
 
-`make:controller`, `make:model`, `make:middleware`, `make:component`, `make:migration`, and `make:plugin` generate starter files. Namespaced PHP class generators accept slash-separated subdirectories. Generators refuse to overwrite existing files. `route:list`, `migrate` (including `--rollback --steps=N`), `db:seed`, `cache:clear`, and `test` use the project bootstrap and registered services. Migrations and seeders in the generated project return `MigrationInterface` and `SeederInterface` instances from PHP files under `database/migrations` and `database/seeders`.
+Jobs can be dispatched and processed through:
 
-Server plugins implement `PluginInterface` (or extend `AbstractPlugin`) and can be installed through `PluginManager` before application boot. The manager delegates registration and boot ordering to the existing `Application` provider lifecycle, rejects conflicting names, and treats repeated installation of the same plugin as idempotent. Console commands implement `CommandInterface` and can be added to a `ConsoleKernel`.
+```php
+$queue->work($maxJobs);
+```
 
-Phase 10 unit coverage is in `tests/Unit/ConsolePluginTest.php`.
+The default in-memory queue is:
 
-## Testing and performance
+- Process-local.
+- Non-durable.
+- Without automatic retries.
+- Not suitable for persistent production workloads.
 
-Phase 11 expands route/event regression coverage and removes repeated work in two dispatch hot paths: the router indexes exact static paths and performs duplicate-shape checks only within the matching route signature; the event dispatcher caches the priority-ordered listeners for each concrete event class and invalidates that cache when listeners are added. Dynamic routes and existing specificity/allow-method semantics remain covered by tests.
+Jobs are removed before execution, and job exceptions propagate.
 
-Run reproducible, non-gating benchmarks with `php benchmarks/route-dispatch.php [route-count] [iterations]` and `php benchmarks/event-dispatch.php [listener-count] [iterations]`. The scripts report registration/dispatch throughput and peak memory; results are informational because PHP version and host load affect timings. `composer test` runs the PHP regression suite; `npm test` runs the JavaScript unit suite and requires Node.js 20 or newer.
+The current `JobInterface` accepts live PHP objects without a safe serialization/payload contract. Do not persist jobs using PHP serialization.
 
-## Documentation and release status
+Production applications should implement a durable queue adapter.
 
-- [Architecture overview](docs/architecture.md)
-- [Release checklist](docs/release-checklist.md)
-- [Security reporting policy](SECURITY.md)
-- [Changelog](CHANGELOG.md)
-- [MIT license](LICENSE)
-- [Final release audit](docs/release/final-audit.md)
-- [Known limitations](docs/release/known-limitations.md)
-- [Production readiness assessment](docs/release/production-readiness.md)
-- [GitHub publication checklist](docs/release/github-publication-checklist.md)
-- [Composer package audit](docs/release/composer-package-audit.md)
-- [Installation verification](docs/release/installation-verification.md)
-- [Contributing guide](CONTRIBUTING.md)
+### Filesystem
 
-The PHP and JavaScript browser fixtures under `tests/browser/` are manual integration checks and are not run by the automated CI workflow. See the release checklist before preparing a distributable release.
-#   e a r j o n  
- 
+EARJON provides:
+
+```php
+LocalFilesystem
+FilesystemInterface
+```
+
+Supported operations include:
+
+- Read.
+- Write.
+- File size.
+- Existence checks.
+- Delete.
+
+The local filesystem adapter confines paths to the configured root and rejects traversal, absolute paths and symbolic-link files.
+
+Keep storage directories writable only by trusted application processes.
+
+---
+
+## CLI and Project Scaffolding
+
+EARJON includes a command-line interface for application development and framework management.
+
+### Available Commands
+
+```bash
+php bin/earjon list
+```
+
+When installed through Composer:
+
+```bash
+php vendor/bin/earjon list
+```
+
+### Create a New Application
+
+```bash
+earjon new my-app
+```
+
+The project generator creates an application scaffold containing:
+
+- Front controller.
+- Application routes.
+- Service providers.
+- Composer manifest.
+- NPM manifest.
+- Storage directories.
+- Environment configuration.
+- Database configuration.
+
+The generated project is a starting point and should be reviewed before production deployment.
+
+### Development Server
+
+Start the development server:
+
+```bash
+earjon serve
+```
+
+Default address:
+
+```text
+http://127.0.0.1:8000
+```
+
+Custom host and port can be configured using:
+
+```bash
+earjon serve --host=127.0.0.1 --port=8080
+```
+
+**Important:** The built-in PHP server is intended exclusively for local development. It must not be used as a production web server.
+
+### Code Generators
+
+EARJON provides the following generators:
+
+```bash
+earjon make:controller
+earjon make:model
+earjon make:middleware
+earjon make:component
+earjon make:migration
+earjon make:plugin
+```
+
+Namespaced PHP class generators support slash-separated subdirectories.
+
+Generators refuse to overwrite existing files.
+
+### Application Management Commands
+
+```bash
+earjon route:list
+
+earjon migrate
+
+earjon migrate --rollback --steps=1
+
+earjon db:seed
+
+earjon cache:clear
+
+earjon test
+```
+
+Migrations and seeders are loaded from:
+
+```text
+database/
+├── migrations/
+└── seeders/
+```
+
+Generated migration and seeder files return `MigrationInterface` and `SeederInterface` instances.
+
+---
+
+## Plugin System
+
+EARJON provides a server-side plugin architecture for extending application functionality.
+
+Plugins implement:
+
+```php
+PluginInterface
+```
+
+Alternatively, developers can extend:
+
+```php
+AbstractPlugin
+```
+
+Plugins are installed through:
+
+```php
+PluginManager
+```
+
+The plugin manager:
+
+- Registers plugins before application boot.
+- Uses the existing service provider lifecycle.
+- Rejects conflicting plugin names.
+- Supports idempotent repeated installation.
+- Maintains provider registration and boot ordering.
+
+Console commands can also be extended by implementing:
+
+```php
+CommandInterface
+```
+
+Commands can be registered with the application's `ConsoleKernel`.
+
+---
+
+## Testing and Performance
+
+EARJON includes PHP and JavaScript test suites.
+
+### PHP Tests
+
+```bash
+composer test
+```
+
+### JavaScript Tests
+
+```bash
+npm test
+```
+
+JavaScript tests require Node.js 20 or newer.
+
+### Browser Integration Tests
+
+Browser integration fixtures are available under:
+
+```text
+tests/browser/
+```
+
+Important fixtures include:
+
+```text
+tests/browser/phase5.html
+tests/browser/phase6.html
+tests/browser/phase6-ssr.php
+tests/browser/phase7.html
+```
+
+These fixtures manually test browser rendering, component lifecycle, navigation, forms, HTTP communication, SSR integration and hydration.
+
+Serve the project root over HTTP and open the relevant fixture in a modern browser.
+
+Browser integration fixtures are manual checks and are not automatically executed by the CI workflow.
+
+### Performance Benchmarks
+
+EARJON includes informational benchmarks for routing and event dispatch.
+
+Route benchmark:
+
+```bash
+php benchmarks/route-dispatch.php [route-count] [iterations]
+```
+
+Event benchmark:
+
+```bash
+php benchmarks/event-dispatch.php [listener-count] [iterations]
+```
+
+Benchmark output includes registration throughput, dispatch throughput and peak memory usage.
+
+Results are informational and depend on PHP version and host environment.
+
+---
+
+## Production Deployment
+
+EARJON applications should be deployed using a production web server and an appropriate PHP runtime.
+
+### Production Checklist
+
+- Configure Apache or Nginx.
+- Set the application's `public/` directory as the document root.
+- Route application requests through `public/index.php`.
+- Never expose the project root, `vendor/`, `.env`, storage or database files.
+- Use PHP-FPM or another supported production PHP SAPI.
+- Set `display_errors=Off`.
+- Set `log_errors=On`.
+- Protect and rotate server-side error logs.
+- Enforce HTTPS.
+- Enable secure session cookies.
+- Configure authentication, authorization, CSRF and security-header middleware.
+- Configure trusted proxy handling.
+- Use shared rate-limit storage for multiple workers.
+- Restrict write permissions on storage directories.
+- Back up application databases.
+- Test migrations and rollback operations.
+- Configure health checks and process supervision.
+- Establish log retention and deployment rollback procedures.
+
+### Environment Configuration
+
+The generated application loads an optional project-root `.env` file after Composer autoloading.
+
+Existing process environment variables and pre-existing `$_ENV` / `$_SERVER` values take precedence.
+
+The parser supports:
+
+- `KEY=value`.
+- Optional `export`.
+- Single-quoted values.
+- Double-quoted literal values.
+- Unquoted inline comments.
+
+Variable expansion and escape processing are not supported.
+
+Duplicate keys and malformed entries are rejected.
+
+The `.env.example` file contains development placeholders and defaults only. Actual `.env` files must never be committed to Git.
+
+### Database Environment Variables
+
+```env
+APP_ENV=production
+
+DB_CONNECTION=mysql
+DB_DATABASE=application_database
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USERNAME=application_user
+DB_PASSWORD=your_secure_password
+```
+
+SQLite, MySQL and PostgreSQL configurations are supported.
+
+SQLite paths are resolved relative to the project root unless an absolute path is provided.
+
+Use protected deployment secrets or process environment variables for production credentials.
+
+### Production Infrastructure Limitations
+
+The bundled queue and rate-limit implementations are process-local.
+
+Production applications requiring persistent background jobs or multiple workers must provide durable queue and shared rate-limit adapters.
+
+A mail subsystem is not currently implemented.
+
+---
+
+## Documentation
+
+Additional technical documentation and project policies are available in the repository.
+
+| Document | Description |
+|---|---|
+| [Architecture Overview](docs/architecture.md) | Framework architecture and design |
+| [Changelog](CHANGELOG.md) | Project changes and development history |
+| [Release Checklist](docs/release-checklist.md) | Release preparation requirements |
+| [Security Policy](SECURITY.md) | Security reporting guidelines |
+| [Final Release Audit](docs/release/final-audit.md) | Final technical audit |
+| [Known Limitations](docs/release/known-limitations.md) | Current limitations |
+| [Production Readiness](docs/release/production-readiness.md) | Production readiness assessment |
+| [GitHub Publication Checklist](docs/release/github-publication-checklist.md) | Repository publication requirements |
+| [Composer Package Audit](docs/release/composer-package-audit.md) | Composer distribution review |
+| [Installation Verification](docs/release/installation-verification.md) | Installation verification results |
+| [Contributing Guide](CONTRIBUTING.md) | Contribution guidelines |
+
+---
+
+## Known Limitations
+
+EARJON is actively evolving. The following limitations should be considered before adopting it for production applications.
+
+1. The framework is currently unreleased and has no stable API commitment.
+2. PostgreSQL native execution has not been fully verified in the local development environment.
+3. Browser integration fixtures require manual execution.
+4. The default queue implementation is in-memory and non-durable.
+5. The default rate-limit store is process-local.
+6. Persistent queue and shared rate-limit adapters must be implemented separately.
+7. The mail subsystem is not currently implemented.
+8. Production deployment requires explicit security middleware configuration.
+9. The generated application scaffold requires environment-specific production configuration.
+
+Refer to the [Known Limitations](docs/release/known-limitations.md) document for additional technical details.
+
+---
+
+## License
+
+EARJON is intended to be distributed under the **MIT License**.
+
+See the [LICENSE](LICENSE) file for the complete license terms.
+
+---
+
+## Development Philosophy
+
+EARJON aims to provide developers with a flexible and independent full-stack development environment built around PHP and native JavaScript.
+
+Its design emphasizes:
+
+- Simplicity without sacrificing architectural structure.
+- Native JavaScript without frontend runtime dependencies.
+- Flexible server-side and client-side rendering.
+- Extensible application infrastructure.
+- Secure application development practices.
+- Developer-friendly CLI tooling.
+- Clear separation of application responsibilities.
+
+**EARJON — An Independent Full-Stack Framework for PHP and Native JavaScript.**
