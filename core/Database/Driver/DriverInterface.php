@@ -17,4 +17,7 @@ interface DriverInterface
     public function autoIncrementPrimaryKey(string $quotedName): string;
 
     public function limitOffset(?int $limit, int $offset): string;
+
+    /** @return array{string, array<string, mixed>} */
+    public function tableExistsQuery(string $table): array;
 }

@@ -19,6 +19,10 @@ final class Application
 
     private bool $booting = false;
     private bool $booted = false;
+    private bool $terminated = false;
+
+    /** @var list<callable(): void> */
+    private array $terminatingCallbacks = [];
 
     public function __construct(?ContainerInterface $container = null)
     {
@@ -28,6 +32,15 @@ final class Application
             $this->container->instance(ContainerInterface::class, $this->container);
         }
         $this->container->instance(self::class, $this);
+        $configuration = $this->container->has(ConfigurationRepository::class)
+            ? $this->container->get(ConfigurationRepository::class)
+            : null;
+        $this->container->instance(
+            ConfigurationRepository::class,
+            $configuration instanceof ConfigurationRepository
+                ? $configuration
+                : new ConfigurationRepository()
+        );
     }
 
     private readonly ContainerInterface $container;
@@ -98,5 +111,34 @@ final class Application
     public function isBooted(): bool
     {
         return $this->booted;
+    }
+
+    public function configuration(): ConfigurationRepository
+    {
+        $configuration = $this->container->get(ConfigurationRepository::class);
+        if (!$configuration instanceof ConfigurationRepository) {
+            throw new LogicException('The configuration repository is not configured correctly.');
+        }
+
+        return $configuration;
+    }
+
+    public function terminating(callable $callback): self
+    {
+        $this->terminatingCallbacks[] = \Closure::fromCallable($callback);
+
+        return $this;
+    }
+
+    public function terminate(): void
+    {
+        if ($this->terminated) {
+            return;
+        }
+
+        $this->terminated = true;
+        foreach ($this->terminatingCallbacks as $callback) {
+            $callback();
+        }
     }
 }

@@ -25,7 +25,7 @@ Do not treat this as production readiness. The production JavaScript build, safe
 - **PASS (local):** The prior PHP 8.4.28 and 8.5.13 runs each passed 91 tests / 329 assertions with 2 expected database skips. After the package-name change, PHP 8.5.13 passes 91 tests / 330 assertions with 2 skips; PHP 8.4 was not available for a rerun. Current PHP syntax checks pass for 126 files and Composer validation passes.
 - **CONFIGURED, NOT VERIFIED:** CI now defines MySQL 8.4/PostgreSQL 17 services with PDO drivers and a Node 20 job that installs dependencies, checks syntax, runs tests, and builds.
 - **NOT VERIFIED:** No hosted Actions run or configured native MySQL/PostgreSQL integration run. The current checkout has no GitHub remote, so a GitHub VCS package install cannot yet be attempted against the project.
-- **WARNING:** Queue and rate-limit adapters remain process-local. There is no mail subsystem. Updated README/deployment documentation makes these constraints explicit.
+- **WARNING:** Queue and rate-limit adapters remain process-local. Mail transport foundations exist, but real SMTP/provider delivery remains unverified. Updated README/deployment documentation makes these constraints explicit.
 
 The overall verdict remains **NOT READY** pending native database tests, a hosted CI run, and remaining deployment, security, and release-provenance gates.
 

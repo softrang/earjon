@@ -12,6 +12,9 @@ final class Response
     /** @var array<string, string> */
     private array $headers = [];
 
+    /** @var array<string, Cookie> */
+    private array $cookies = [];
+
     /**
      * @param array<string, string> $headers
      */
@@ -107,6 +110,34 @@ final class Response
         $response->headers[self::normalizeHeaderName($name)] = self::validateHeaderValue($value);
 
         return $response;
+    }
+
+    public function withCookie(Cookie $cookie): self
+    {
+        $response = clone $this;
+        $response->cookies[$cookie->name()] = $cookie;
+
+        return $response;
+    }
+
+    public function cookie(string $name): ?Cookie
+    {
+        return $this->cookies[$name] ?? null;
+    }
+
+    /** @return array<string, Cookie> */
+    public function cookies(): array
+    {
+        return $this->cookies;
+    }
+
+    /** @return list<string> */
+    public function cookieHeaders(): array
+    {
+        return array_values(array_map(
+            static fn (Cookie $cookie): string => $cookie->toHeaderValue(),
+            $this->cookies
+        ));
     }
 
     private function assertValidStatus(int $statusCode): void

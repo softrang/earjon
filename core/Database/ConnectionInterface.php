@@ -30,4 +30,8 @@ interface ConnectionInterface
 
     /** @param Closure(QueryExecuted): void $listener */
     public function listen(Closure $listener): void;
+
+    public function setSlowQueryThreshold(?float $milliseconds): void;
+
+    public function slowQueryThreshold(): ?float;
 }

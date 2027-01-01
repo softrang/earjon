@@ -35,23 +35,8 @@ final class SchemaBuilder
     {
         $driver = $this->connection->driver();
         $driver->quoteIdentifier($name);
+        [$sql, $bindings] = $driver->tableExistsQuery($name);
 
-        return match ($driver->name()) {
-            'sqlite' => $this->connection->select(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = :table",
-                [':table' => $name]
-            ) !== [],
-            'mysql' => $this->connection->select(
-                'SELECT TABLE_NAME FROM information_schema.tables '
-                    . 'WHERE table_schema = DATABASE() AND table_name = :table',
-                [':table' => $name]
-            ) !== [],
-            'pgsql' => $this->connection->select(
-                'SELECT table_name FROM information_schema.tables '
-                    . 'WHERE table_schema = current_schema() AND table_name = :table',
-                [':table' => $name]
-            ) !== [],
-            default => false,
-        };
+        return $this->connection->select($sql, $bindings) !== [];
     }
 }

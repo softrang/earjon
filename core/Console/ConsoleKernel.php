@@ -50,6 +50,9 @@ final class ConsoleKernel
             }
             $output->writeln($this->commands[$requestedName]->name());
             $output->writeln($this->commands[$requestedName]->description());
+            if (method_exists($this->commands[$requestedName], 'usage')) {
+                $output->writeln('Usage: earjon ' . $this->commands[$requestedName]->usage());
+            }
 
             return 0;
         }

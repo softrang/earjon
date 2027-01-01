@@ -6,6 +6,7 @@ export class FrontendRouter {
     #started = false;
     #onPopState;
     #onClick;
+    #globalGuards = [];
 
     constructor(options = {}) {
         this.window = options.window ?? globalThis.window;
@@ -31,7 +32,9 @@ export class FrontendRouter {
             throw new TypeError('Frontend route mode must be ssr, csr, or hybrid.');
         }
 
+        const guards = normalizeGuards(options.beforeEnter);
         const route = compileRoute(path, handler, mode);
+        route.guards = guards;
         if (this.#routes.some((existing) => existing.signature === route.signature)) {
             throw new Error(`Route "${path}" is already registered.`);
         }
@@ -85,6 +88,13 @@ export class FrontendRouter {
             throw new TypeError('Client-side navigation must remain on the current origin.');
         }
         const route = this.resolve(url.href);
+        const guardResult = this.#runGuards(route);
+        if (guardResult !== true) {
+            if (typeof guardResult === 'string') {
+                return this.navigate(guardResult, { replace: options.replace === true });
+            }
+            return null;
+        }
         if (route?.mode === 'ssr') {
             if (typeof this.window.location.assign !== 'function') {
                 throw new Error('The browser does not support full-page navigation for SSR routes.');
@@ -96,6 +106,19 @@ export class FrontendRouter {
         const method = options.replace === true ? 'replaceState' : 'pushState';
         this.window.history[method]({}, '', `${url.pathname}${url.search}${url.hash}`);
         return this.#publish();
+    }
+
+    beforeEach(guard) {
+        if (typeof guard !== 'function') {
+            throw new TypeError('Route guards must be functions.');
+        }
+        this.#globalGuards.push(guard);
+        return () => {
+            const index = this.#globalGuards.indexOf(guard);
+            if (index !== -1) {
+                this.#globalGuards.splice(index, 1);
+            }
+        };
     }
 
     subscribe(listener, options = {}) {
@@ -134,8 +157,44 @@ export class FrontendRouter {
         this.#started = false;
     }
 
+    #runGuards(route) {
+        if (!route) {
+            return true;
+        }
+        const guards = [...this.#globalGuards, ...(route.guards ?? [])];
+        for (const guard of guards) {
+            let result;
+            try {
+                result = guard(route);
+            } catch (error) {
+                handleError(error, { source: 'frontend-router-guard' });
+                return false;
+            }
+            if (result instanceof Promise) {
+                throw new TypeError('Route guards must be synchronous.');
+            }
+            if (result === false || result === null) {
+                return false;
+            }
+            if (typeof result === 'string') {
+                return result;
+            }
+            if (result !== true && result !== undefined) {
+                throw new TypeError('Route guards must return true, false, null, or a redirect path.');
+            }
+        }
+        return true;
+    }
+
     #publish() {
         this.currentRoute = this.resolve();
+        const guardResult = this.#runGuards(this.currentRoute);
+        if (guardResult !== true) {
+            if (typeof guardResult === 'string') {
+                this.navigate(guardResult, { replace: true });
+            }
+            return null;
+        }
         for (const listener of [...this.#listeners]) {
             try {
                 listener(this.currentRoute);
@@ -211,6 +270,17 @@ function compileRoute(path, handler, mode) {
         signature: normalizedPath.replace(/:[A-Za-z_][A-Za-z0-9_]*/g, ':'),
         specificity: normalizedPath.replace(/:[A-Za-z_][A-Za-z0-9_]*/g, '').length,
     };
+}
+
+function normalizeGuards(value) {
+    if (value === undefined) {
+        return [];
+    }
+    const guards = Array.isArray(value) ? value : [value];
+    if (guards.some((guard) => typeof guard !== 'function')) {
+        throw new TypeError('Route guards must be functions or arrays of functions.');
+    }
+    return guards;
 }
 
 function normalizePath(path) {

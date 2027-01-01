@@ -30,4 +30,13 @@ final class PostgreSqlDriver extends AbstractDriver
 
         return $sql;
     }
+
+    public function tableExistsQuery(string $table): array
+    {
+        return [
+            'SELECT table_name FROM information_schema.tables '
+                . 'WHERE table_schema = current_schema() AND table_name = :table',
+            [':table' => $table],
+        ];
+    }
 }

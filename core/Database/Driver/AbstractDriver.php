@@ -9,6 +9,7 @@ use InvalidArgumentException;
 abstract class AbstractDriver implements DriverInterface
 {
     abstract protected function quoteCharacter(): string;
+    abstract public function tableExistsQuery(string $table): array;
 
     public function quoteIdentifier(string $identifier): string
     {

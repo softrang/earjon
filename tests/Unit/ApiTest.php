@@ -12,6 +12,12 @@ use Earjon\Http\HttpException;
 use Earjon\Http\Request;
 use Earjon\Http\Response;
 use Earjon\Routing\Router;
+use Earjon\Debug\ApiDocumentation;
+use Earjon\Debug\ApplicationDebugger;
+use Earjon\Debug\RequestProfiler;
+use Earjon\Debug\ProfilerMiddleware;
+use Earjon\Testing\HttpTestCase;
+use Earjon\Testing\ResponseAssertions;
 use PHPUnit\Framework\TestCase;
 
 final class ApiTest extends TestCase
@@ -93,5 +99,51 @@ final class ApiTest extends TestCase
         ));
         self::assertSame(404, $notFound->statusCode());
         self::assertSame('not_found', json_decode($notFound->body(), true, 512, JSON_THROW_ON_ERROR)['error']['code']);
+    }
+
+    public function testDeveloperToolsProfileRequestsGenerateOpenApiAndAssertResponses(): void
+    {
+        $container = new Container();
+        $router = new Router($container);
+        $router->middleware(new ProfilerMiddleware($profiler = new RequestProfiler()));
+        $router->get('/api/users/{id}', static fn (): Response => Response::json(['id' => 1]))
+            ->metadata([
+                'summary' => 'Get a user',
+                'description' => 'Returns a user record.',
+                'deprecated' => false,
+                'responses' => [
+                    '200' => ['description' => 'User found'],
+                ],
+            ]);
+
+        $response = $router->dispatch(Request::create('GET', '/api/users/1'));
+        ResponseAssertions::assertStatus($response, 200);
+        ResponseAssertions::assertHeader($response, 'content-type', 'application/json; charset=UTF-8');
+        ResponseAssertions::assertJson($response, ['id' => 1]);
+
+        self::assertCount(1, $profiler->all());
+        self::assertSame('GET', $profiler->all()[0]->method);
+        self::assertSame('/api/users/1', $profiler->all()[0]->path);
+
+        $document = (new ApiDocumentation($router, 'EARJON Test API', '2.0.0'))->openApi();
+        self::assertSame('EARJON Test API', $document['info']['title']);
+        self::assertArrayHasKey('/api/users/{id}', $document['paths']);
+        self::assertSame('Get a user', $document['paths']['/api/users/{id}']['get']['summary']);
+    }
+
+    public function testDebuggerRecordsExceptionsWithoutExecutingApplicationCode(): void
+    {
+        $debugger = new ApplicationDebugger();
+        $record = $debugger->record(
+            new \RuntimeException('debug detail'),
+            ['controller' => 'UsersController']
+        );
+
+        self::assertSame(\RuntimeException::class, $record['class']);
+        self::assertSame('debug detail', $record['message']);
+        self::assertSame(['controller' => 'UsersController'], $record['context']);
+        self::assertCount(1, $debugger->exceptions());
+        $debugger->clear();
+        self::assertSame([], $debugger->exceptions());
     }
 }

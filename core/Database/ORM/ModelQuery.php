@@ -14,6 +14,8 @@ final class ModelQuery
     private QueryBuilder $query;
     private bool $withTrashed = false;
     private bool $onlyTrashed = false;
+    /** @var list<string> */
+    private array $eagerRelations = [];
 
     /** @param class-string<Model> $modelClass */
     public function __construct(
@@ -24,6 +26,59 @@ final class ModelQuery
             throw new InvalidArgumentException(sprintf('Class "%s" must extend %s.', $modelClass, Model::class));
         }
         $this->query = $connection->table($modelClass::tableName());
+        $modelClass::applyGlobalScopes($this);
+    }
+
+    public function select(string ...$columns): self
+    {
+        $this->query->select(...$columns);
+
+        return $this;
+    }
+
+    public function join(
+        string $table,
+        string $first,
+        string $operator,
+        string $second,
+        string $type = 'INNER'
+    ): self {
+        $this->query->join($table, $first, $operator, $second, $type);
+
+        return $this;
+    }
+
+    public function scope(string $name, mixed ...$arguments): self
+    {
+        $method = 'scope' . str_replace(' ', '', ucwords(str_replace('_', ' ', $name)));
+        if (!method_exists($this->modelClass, $method)) {
+            throw new InvalidArgumentException(sprintf('Unknown local scope "%s".', $name));
+        }
+        $result = $this->modelClass::$method($this, ...$arguments);
+        if ($result instanceof self) {
+            return $result;
+        }
+        if ($result !== null) {
+            throw new InvalidArgumentException(sprintf('Local scope "%s" must return the model query.', $name));
+        }
+
+        return $this;
+    }
+
+    /** @param string|list<string> $relations */
+    public function with(string|array $relations): self
+    {
+        $relations = is_string($relations) ? [$relations] : $relations;
+        foreach ($relations as $relation) {
+            if (!is_string($relation) || $relation === '') {
+                throw new InvalidArgumentException('Eager relation names must be non-empty strings.');
+            }
+            if (!in_array($relation, $this->eagerRelations, true)) {
+                $this->eagerRelations[] = $relation;
+            }
+        }
+
+        return $this;
     }
 
     public function where(string $column, mixed ...$arguments): self
@@ -82,17 +137,26 @@ final class ModelQuery
     {
         $rows = $this->queryWithDeleteScope()->get();
 
-        return array_map(
+        $models = array_map(
             fn (array $row): Model => $this->modelClass::hydrate($this->connection, $row),
             $rows
         );
+        $this->eagerLoad($models);
+
+        return $models;
     }
 
     public function first(): ?Model
     {
         $row = $this->queryWithDeleteScope()->first();
 
-        return $row === null ? null : $this->modelClass::hydrate($this->connection, $row);
+        if ($row === null) {
+            return null;
+        }
+        $model = $this->modelClass::hydrate($this->connection, $row);
+        $this->eagerLoad([$model]);
+
+        return $model;
     }
 
     public function find(mixed $id): ?Model
@@ -112,8 +176,33 @@ final class ModelQuery
             fn (array $row): Model => $this->modelClass::hydrate($this->connection, $row),
             $paginator->items()
         );
+        $this->eagerLoad($items);
 
         return new Paginator($items, $paginator->total(), $page, $perPage);
+    }
+
+    /** @param list<Model> $models */
+    private function eagerLoad(array $models): void
+    {
+        if ($models === [] || $this->eagerRelations === []) {
+            return;
+        }
+        foreach ($models as $model) {
+            foreach ($this->eagerRelations as $relation) {
+                if (!method_exists($model, $relation)) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Eager relation "%s" does not exist on "%s".',
+                        $relation,
+                        $model::class
+                    ));
+                }
+                $value = $model->{$relation}();
+                if ($value instanceof self) {
+                    $value = $value->get();
+                }
+                $model->setRelation($relation, $value);
+            }
+        }
     }
 
     private function queryWithDeleteScope(): QueryBuilder

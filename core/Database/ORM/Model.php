@@ -16,6 +16,13 @@ abstract class Model
     protected static array $fillable = [];
     protected static bool $timestamps = false;
     protected static bool $softDeletes = false;
+    /** @var array<string, string> */
+    protected static array $casts = [];
+    /** @var list<callable|object> */
+    protected static array $observers = [];
+
+    /** @var array<string, mixed> */
+    private array $relations = [];
 
     /** @param array<string, mixed> $attributes */
     final public function __construct(
@@ -88,6 +95,10 @@ abstract class Model
         if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name) !== 1) {
             throw new InvalidArgumentException(sprintf('Model attribute "%s" is invalid.', $name));
         }
+        $mutator = 'set' . str_replace(' ', '', ucwords(str_replace('_', ' ', $name))) . 'Attribute';
+        if (method_exists($this, $mutator)) {
+            $value = $this->{$mutator}($value);
+        }
         $this->attributes[$name] = $value;
 
         return $this;
@@ -95,7 +106,37 @@ abstract class Model
 
     public function get(string $name, mixed $default = null): mixed
     {
-        return array_key_exists($name, $this->attributes) ? $this->attributes[$name] : $default;
+        $accessor = 'get' . str_replace(' ', '', ucwords(str_replace('_', ' ', $name))) . 'Attribute';
+        if (method_exists($this, $accessor)) {
+            $value = array_key_exists($name, $this->attributes) ? $this->attributes[$name] : $default;
+            return $this->{$accessor}($value);
+        }
+        if (!array_key_exists($name, $this->attributes)) {
+            return $default;
+        }
+        if ($this->attributes[$name] === null) {
+            return null;
+        }
+
+        $value = $this->attributes[$name];
+        $cast = static::$casts[$name] ?? null;
+
+        return match ($cast) {
+            'int', 'integer' => (int) $value,
+            'float', 'double', 'real' => (float) $value,
+            'bool', 'boolean' => filter_var($value, FILTER_VALIDATE_BOOL),
+            'string' => (string) $value,
+            'array', 'json' => is_string($value)
+                ? json_decode($value, true)
+                : (is_array($value) ? $value : []),
+            'object' => is_string($value)
+                ? json_decode($value)
+                : (is_object($value) ? $value : (object) $value),
+            'datetime', 'date' => $value instanceof \DateTimeInterface
+                ? $value
+                : new \DateTimeImmutable((string) $value),
+            default => $value,
+        };
     }
 
     /** @return array<string, mixed> */
@@ -112,6 +153,7 @@ abstract class Model
     public function save(): bool
     {
         $primaryKey = static::primaryKeyName();
+        $this->dispatchModelEvent($this->exists ? 'updating' : 'creating');
         if (static::$timestamps) {
             $now = gmdate('Y-m-d H:i:s');
             if ($this->exists) {
@@ -134,6 +176,7 @@ abstract class Model
             if ($values !== []) {
                 $query->where($primaryKey, $id)->update($values);
             }
+            $this->dispatchModelEvent('updated');
 
             return true;
         }
@@ -144,6 +187,7 @@ abstract class Model
             $this->attributes[$primaryKey] = $query->insertGetId($this->attributes, $primaryKey);
         }
         $this->exists = true;
+        $this->dispatchModelEvent('created');
 
         return true;
     }
@@ -153,6 +197,7 @@ abstract class Model
         if (!$this->exists) {
             return false;
         }
+        $this->dispatchModelEvent('deleting');
 
         $primaryKey = static::primaryKeyName();
         $id = $this->attributes[$primaryKey] ?? null;
@@ -165,12 +210,14 @@ abstract class Model
             $this->connection->table(static::tableName())
                 ->where($primaryKey, $id)
                 ->update(['deleted_at' => $this->attributes['deleted_at']]);
+            $this->dispatchModelEvent('deleted');
 
             return true;
         }
 
         $this->connection->table(static::tableName())->where($primaryKey, $id)->delete();
         $this->exists = false;
+        $this->dispatchModelEvent('deleted');
 
         return true;
     }
@@ -194,6 +241,7 @@ abstract class Model
             ->where($primaryKey, $id)
             ->update(['deleted_at' => null]);
         $this->attributes['deleted_at'] = null;
+        $this->dispatchModelEvent('restored');
 
         return true;
     }
@@ -240,6 +288,82 @@ abstract class Model
         return $relatedModel::query($this->connection)
             ->where($ownerKey ?? $relatedModel::primaryKeyName(), $value)
             ->first();
+    }
+
+    public function hasOne(string $relatedModel, string $foreignKey, ?string $localKey = null): ?Model
+    {
+        $this->assertRelatedModel($relatedModel);
+        $value = $this->get($localKey ?? static::primaryKeyName());
+        if ($value === null) {
+            return null;
+        }
+
+        return $relatedModel::query($this->connection)->where($foreignKey, $value)->first();
+    }
+
+    public function belongsToMany(
+        string $relatedModel,
+        string $pivotTable,
+        string $foreignPivotKey,
+        string $relatedPivotKey,
+        ?string $relatedKey = null,
+        ?string $localKey = null
+    ): ModelQuery {
+        $this->assertRelatedModel($relatedModel);
+        $value = $this->get($localKey ?? static::primaryKeyName());
+        $query = $relatedModel::query($this->connection)
+            ->select($relatedModel::tableName() . '.*')
+            ->join(
+                $pivotTable,
+                $relatedModel::tableName() . '.' . ($relatedKey ?? $relatedModel::primaryKeyName()),
+                '=',
+                $pivotTable . '.' . $relatedPivotKey
+            );
+
+        return $value === null
+            ? $query->whereIn($pivotTable . '.' . $foreignPivotKey, [])
+            : $query->where($pivotTable . '.' . $foreignPivotKey, $value);
+    }
+
+    public function setRelation(string $name, mixed $value): static
+    {
+        $this->relations[$name] = $value;
+
+        return $this;
+    }
+
+    public function relation(string $name, mixed $default = null): mixed
+    {
+        return $this->relations[$name] ?? $default;
+    }
+
+    public function hasRelation(string $name): bool
+    {
+        return array_key_exists($name, $this->relations);
+    }
+
+    /** @param callable|object $observer */
+    public static function observe(callable|object $observer): void
+    {
+        static::$observers[] = $observer;
+    }
+
+    public static function applyGlobalScopes(ModelQuery $query): void
+    {
+    }
+
+    /** @param callable|object $observer */
+    private function dispatchModelEvent(string $event): void
+    {
+        foreach (static::$observers as $observer) {
+            if (is_callable($observer)) {
+                $observer($event, $this);
+                continue;
+            }
+            if (method_exists($observer, $event)) {
+                $observer->{$event}($this);
+            }
+        }
     }
 
     private function assertRelatedModel(string $relatedModel): void

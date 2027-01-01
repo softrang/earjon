@@ -8,6 +8,9 @@ use Earjon\Http\Request;
 use Earjon\Http\Response;
 use Earjon\Http\ExceptionHandler;
 use Earjon\Http\HttpException;
+use Earjon\Http\Cookie;
+use Earjon\Http\TrustedProxy;
+use Earjon\Http\UploadedFile;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -125,5 +128,87 @@ final class HttpTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         Request::create('GET', '/', ["X-Test" => "nul\0value"]);
+    }
+
+    public function testItProvidesCookiesUploadedFilesAndServerParameters(): void
+    {
+        $upload = new UploadedFile('document.txt', '/tmp/document.txt', UPLOAD_ERR_OK, 'text/plain', 12);
+        $request = new Request(
+            'POST',
+            '/upload',
+            ['Content-Type' => 'multipart/form-data'],
+            '',
+            [],
+            [],
+            ['session' => 'abc123'],
+            ['document' => $upload],
+            ['REMOTE_ADDR' => '192.0.2.10', 'HTTPS' => 'on']
+        );
+
+        self::assertSame('abc123', $request->cookie('session'));
+        self::assertSame(['session' => 'abc123'], $request->cookies());
+        self::assertSame($upload, $request->uploadedFile('document'));
+        self::assertSame('/srv', $request->server('DOCUMENT_ROOT', '/srv'));
+        self::assertSame('192.0.2.10', $request->clientIp());
+        self::assertTrue($request->isSecure());
+    }
+
+    public function testItSerializesSecureResponseCookies(): void
+    {
+        $response = (new Response())
+            ->withCookie(new Cookie(
+                'earjon_session',
+                'abc123',
+                3600,
+                '/',
+                null,
+                true,
+                true,
+                'Strict'
+            ));
+
+        self::assertSame('earjon_session', $response->cookie('earjon_session')?->name());
+        self::assertSame(
+            'earjon_session=abc123; Max-Age=3600; Path=/; Secure; HttpOnly; SameSite=Strict',
+            $response->cookieHeaders()[0] ?? null
+        );
+    }
+
+    public function testTrustedProxyOnlyUsesForwardedIdentityFromTrustedNetworks(): void
+    {
+        $trusted = new TrustedProxy(['10.0.0.0/8']);
+        $request = new Request(
+            'GET',
+            '/private',
+            [
+                'X-Forwarded-For' => '203.0.113.9, 10.1.1.2',
+                'X-Forwarded-Proto' => 'https',
+            ],
+            '',
+            [],
+            [],
+            [],
+            [],
+            ['REMOTE_ADDR' => '10.2.3.4']
+        );
+
+        $resolved = $trusted->resolve($request);
+        self::assertSame('203.0.113.9', $resolved->clientIp());
+        self::assertTrue($resolved->isSecure());
+
+        $untrusted = new Request(
+            'GET',
+            '/private',
+            ['X-Forwarded-For' => '203.0.113.9', 'X-Forwarded-Proto' => 'https'],
+            '',
+            [],
+            [],
+            [],
+            [],
+            ['REMOTE_ADDR' => '192.0.2.10']
+        );
+        $ignored = $trusted->resolve($untrusted);
+        self::assertSame('192.0.2.10', $ignored->clientIp());
+        self::assertFalse($ignored->isSecure());
     }
 }

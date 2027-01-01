@@ -17,6 +17,7 @@ final class Connection implements ConnectionInterface
     private array $listeners = [];
 
     private int $transactionDepth = 0;
+    private ?float $slowQueryThresholdMilliseconds = null;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -82,9 +83,13 @@ final class Connection implements ConnectionInterface
             $this->transactionDepth = $level;
 
             if ($level === 0) {
-                $this->pdo->commit();
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->commit();
+                }
             } else {
-                $this->pdo->exec('RELEASE SAVEPOINT ' . $savepoint);
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->exec('RELEASE SAVEPOINT ' . $savepoint);
+                }
             }
 
             return $result;
@@ -95,8 +100,10 @@ final class Connection implements ConnectionInterface
                     $this->pdo->rollBack();
                 }
             } else {
-                $this->pdo->exec('ROLLBACK TO SAVEPOINT ' . $savepoint);
-                $this->pdo->exec('RELEASE SAVEPOINT ' . $savepoint);
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->exec('ROLLBACK TO SAVEPOINT ' . $savepoint);
+                    $this->pdo->exec('RELEASE SAVEPOINT ' . $savepoint);
+                }
             }
 
             throw $exception;
@@ -113,6 +120,19 @@ final class Connection implements ConnectionInterface
         $this->listeners[] = $listener;
     }
 
+    public function setSlowQueryThreshold(?float $milliseconds): void
+    {
+        if ($milliseconds !== null && $milliseconds < 0) {
+            throw new \InvalidArgumentException('Slow-query thresholds must be non-negative.');
+        }
+        $this->slowQueryThresholdMilliseconds = $milliseconds;
+    }
+
+    public function slowQueryThreshold(): ?float
+    {
+        return $this->slowQueryThresholdMilliseconds;
+    }
+
     private function prepareAndExecute(string $sql, array $bindings): PDOStatement
     {
         $statement = $this->pdo->prepare($sql);
@@ -126,11 +146,14 @@ final class Connection implements ConnectionInterface
      */
     private function dispatchQueryEvent(string $sql, array $bindings, int $startedAt, int $rowCount): void
     {
+        $durationMilliseconds = (hrtime(true) - $startedAt) / 1_000_000;
         $event = new QueryExecuted(
             $sql,
             $bindings,
-            (hrtime(true) - $startedAt) / 1_000_000,
-            $rowCount
+            $durationMilliseconds,
+            $rowCount,
+            $this->slowQueryThresholdMilliseconds !== null
+                && $durationMilliseconds >= $this->slowQueryThresholdMilliseconds
         );
 
         foreach ($this->listeners as $listener) {

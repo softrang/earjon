@@ -10,6 +10,13 @@ use Earjon\Auth\AuthenticatableInterface;
 use Earjon\Auth\AuthorizationMiddleware;
 use Earjon\Auth\Authorizer;
 use Earjon\Auth\PasswordHasher;
+use Earjon\Auth\LoginAttemptProtector;
+use Earjon\Auth\InMemoryLoginAttemptStore;
+use Earjon\Auth\InMemorySecurityTokenStore;
+use Earjon\Auth\SecurityTokenManager;
+use Earjon\Auth\RolePermissionRegistry;
+use Earjon\Auth\ApiTokenManager;
+use Earjon\Auth\ApiTokenMiddleware;
 use Earjon\Auth\SessionInterface;
 use Earjon\Auth\UserProviderInterface;
 use Earjon\Http\HttpException;
@@ -23,6 +30,7 @@ use Earjon\Security\InMemoryRateLimitStore;
 use Earjon\Security\RateLimitMiddleware;
 use Earjon\Security\SecurityHeadersMiddleware;
 use Earjon\Security\UploadedFileValidator;
+use Earjon\Security\SecurityEventDispatcher;
 use Earjon\Validation\ValidationException;
 use Earjon\Validation\Validator;
 use InvalidArgumentException;
@@ -60,6 +68,89 @@ final class SecurityTest extends TestCase
         $auth->logout();
         self::assertNull($auth->user());
         self::assertSame(1, $session->invalidations);
+    }
+
+    public function testLoginProtectionAndSecurityTokensWorkWithAccountRecovery(): void
+    {
+        $hasher = new PasswordHasher(PASSWORD_BCRYPT, ['cost' => 4]);
+        $user = new SecurityTestUser('user-1', $hasher->hash('secret'), ['editor']);
+        $session = new SecurityTestSession();
+        $protector = new LoginAttemptProtector(new InMemoryLoginAttemptStore(), 2, 60);
+        $tokens = new SecurityTokenManager(new InMemorySecurityTokenStore(), 60);
+        $auth = new AuthManager(
+            new SecurityTestUserProvider($user),
+            $session,
+            $hasher,
+            $protector,
+            $tokens
+        );
+
+        self::assertNull($auth->attempt('user-1', 'wrong'));
+        self::assertSame(1, $protector->remainingAttempts('user-1'));
+        self::assertNull($auth->attempt('user-1', 'wrong'));
+        self::assertTrue($protector->isLocked('user-1'));
+        self::assertNull($auth->attempt('user-1', 'secret'));
+
+        $reset = $auth->issuePasswordResetToken('user-1');
+        self::assertIsString($reset);
+        self::assertTrue($auth->consumePasswordResetToken('user-1', $reset));
+        self::assertFalse($auth->consumePasswordResetToken('user-1', $reset));
+
+        $verification = $auth->issueEmailVerificationToken('user-1');
+        self::assertIsString($verification);
+        self::assertTrue($auth->verifyEmailToken('user-1', $verification));
+        self::assertFalse($auth->verifyEmailToken('user-1', $verification));
+
+        $remember = $auth->issueRememberMeToken('user-1');
+        self::assertIsString($remember);
+        self::assertSame($user, $auth->consumeRememberMeToken('user-1', $remember));
+        self::assertNull($auth->consumeRememberMeToken('user-1', $remember));
+    }
+
+    public function testRolePermissionsPoliciesAndApiTokensAreEnforced(): void
+    {
+        $user = new SecurityTestUser('owner-1', 'unused', ['editor']);
+        $permissions = (new RolePermissionRegistry())
+            ->role('editor', 'posts.update', 'posts.view');
+        $authorizer = (new Authorizer())->permissions($permissions);
+        self::assertTrue($authorizer->allows($user, 'posts.update'));
+        self::assertFalse($authorizer->allows($user, 'posts.delete'));
+
+        $tokens = new ApiTokenManager();
+        $token = $tokens->issue($user, ['posts.update']);
+        $record = $tokens->find($token);
+        self::assertNotNull($record);
+        self::assertContains('posts.update', $record->abilities());
+
+        $handler = new SecurityTestHandler(static fn (Request $request): Response =>
+            Response::text($request->attribute(AuthMiddleware::USER_ATTRIBUTE)->identifier()));
+        $response = (new ApiTokenMiddleware($tokens))->process(
+            new Request('GET', '/api', ['Authorization' => 'Bearer ' . $token]),
+            $handler
+        );
+        self::assertSame(200, $response->statusCode());
+        self::assertSame('owner-1', $response->body());
+        self::assertTrue($tokens->revoke($token));
+        self::assertNull($tokens->find($token));
+    }
+
+    public function testSecurityEventsAndCspNonceAreSupported(): void
+    {
+        $events = new SecurityEventDispatcher();
+        $received = [];
+        $events->listen(static function ($event) use (&$received): void {
+            $received[] = $event;
+        });
+        $event = $events->dispatch('login.failed', 'user-1', ['ip' => '192.0.2.10']);
+        self::assertSame('login.failed', $event->type);
+        self::assertSame([$event], $received);
+
+        $nonce = 'abcDEF1234567890+/=';
+        $response = (new SecurityHeadersMiddleware([], $nonce))->process(
+            new Request('GET', '/'),
+            new SecurityTestHandler(static fn (): Response => Response::html('<main>safe</main>'))
+        );
+        self::assertStringContainsString("'nonce-" . $nonce . "'", $response->header('content-security-policy'));
     }
 
     public function testAuthorizationPoliciesAndMiddlewareDenyByDefault(): void

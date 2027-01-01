@@ -30,7 +30,7 @@ export class DOMRenderer {
         }
 
         this.#delegators.get(container)?.clear();
-        container.replaceChildren(fragment);
+        reconcileKeyedChildren(container, fragment);
         this.#delegators.set(container, delegator);
         applyRefs(refs);
         return container;
@@ -135,6 +135,11 @@ function setProperties(element, props, delegator, refs) {
     let eventId = null;
     for (const [name, value] of Object.entries(props)) {
         if (name === 'key') {
+            if (value !== null && value !== undefined && ['string', 'number', 'bigint'].includes(typeof value)) {
+                element.setAttribute('data-earjon-key', String(value));
+            } else if (value !== undefined) {
+                throw new TypeError('VNode keys must be strings, numbers, or bigint values.');
+            }
             continue;
         }
         if (name === 'ref') {
@@ -248,6 +253,41 @@ function matchesNode(existing, expected, pairs) {
     const expectedChildren = [...expected.childNodes];
     return existingChildren.length === expectedChildren.length
         && expectedChildren.every((child, index) => matchesNode(existingChildren[index], child, pairs));
+}
+
+function reconcileKeyedChildren(container, fragment) {
+    const expected = fragment.nodeType === 11 ? [...fragment.childNodes] : [fragment];
+    const hasKeys = expected.some((node) => node.nodeType === 1 && node.hasAttribute('data-earjon-key'));
+    if (!hasKeys) {
+        container.replaceChildren(fragment);
+        return;
+    }
+
+    const existingByKey = new Map();
+    for (const node of [...container.childNodes]) {
+        if (node.nodeType === 1 && node.hasAttribute('data-earjon-key')) {
+            existingByKey.set(node.getAttribute('data-earjon-key'), node);
+        }
+    }
+
+    const consumed = new Set();
+    for (const newNode of expected) {
+        if (newNode.nodeType === 1 && newNode.hasAttribute('data-earjon-key')) {
+            const key = newNode.getAttribute('data-earjon-key');
+            const existing = existingByKey.get(key);
+            if (existing) {
+                consumed.add(existing);
+                container.append(existing);
+                continue;
+            }
+        }
+        container.append(newNode);
+    }
+    for (const existing of [...container.childNodes]) {
+        if (!consumed.has(existing) && existing.nodeType === 1 && existing.hasAttribute('data-earjon-key')) {
+            existing.remove();
+        }
+    }
 }
 
 function applyRefs(refs, matchedNodes = null) {

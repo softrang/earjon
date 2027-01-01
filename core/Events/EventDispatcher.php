@@ -38,6 +38,11 @@ final class EventDispatcher
         $this->resolvedListeners = [];
     }
 
+    public function subscribe(EventSubscriberInterface $subscriber): void
+    {
+        $subscriber->subscribe($this);
+    }
+
     public function dispatch(object $event): object
     {
         $eventClass = $event::class;

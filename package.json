@@ -11,6 +11,13 @@
         "build": "node scripts/build.mjs",
         "test": "node --test"
     },
+    "exports": {
+        ".": {
+            "types": "./js/core/earjon.d.ts",
+            "browser": "./dist/earjon.js",
+            "import": "./js/core/index.js"
+        }
+    },
     "devDependencies": {
         "esbuild": "^0.28.2"
     }

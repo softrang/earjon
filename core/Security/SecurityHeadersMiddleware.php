@@ -21,7 +21,10 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
     ];
 
     /** @param array<string, string> $headers */
-    public function __construct(private readonly array $headers = [])
+    public function __construct(
+        private readonly array $headers = [],
+        private readonly ?string $cspNonce = null
+    )
     {
         foreach ($headers as $name => $value) {
             if (!is_string($name) || !is_string($value)) {
@@ -29,12 +32,18 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
             }
             new Response('', 200, [$name => $value]);
         }
+        if ($cspNonce !== null && preg_match('/^[A-Za-z0-9+\/=_-]{16,128}$/D', $cspNonce) !== 1) {
+            throw new InvalidArgumentException('CSP nonce values are invalid.');
+        }
     }
 
     public function process(Request $request, RequestHandlerInterface $handler): Response
     {
         $response = $handler->handle($request);
         foreach ([...self::DEFAULT_HEADERS, ...$this->normalizeHeaders($this->headers)] as $name => $value) {
+            if ($name === 'content-security-policy' && $this->cspNonce !== null) {
+                $value = str_replace("'self'", "'nonce-" . $this->cspNonce . "' 'self'", $value);
+            }
             if ($response->header($name) === null) {
                 $response = $response->withHeader($name, $value);
             }

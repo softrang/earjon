@@ -45,5 +45,5 @@ This plan follows the remaining findings in the [final audit](final-audit.md). W
 ## P6 — Update security and deployment documentation
 
 - Document server configuration boundaries, production error/logging behavior, secret loading, trusted-proxy requirements, and infrastructure adapter status.
-- State clearly that the mail subsystem is unavailable; do not imply it is implemented.
+- State that mail transport foundations exist while real SMTP delivery remains adapter/service integration work; do not claim external delivery has passed.
 - Update all three release reports from observed test and deployment evidence; retain a NOT READY verdict while any critical item remains unverified.

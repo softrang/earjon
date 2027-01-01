@@ -34,4 +34,12 @@ final class SqliteDriver extends AbstractDriver
 
         return $sql;
     }
+
+    public function tableExistsQuery(string $table): array
+    {
+        return [
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = :table",
+            [':table' => $table],
+        ];
+    }
 }

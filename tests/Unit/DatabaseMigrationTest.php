@@ -61,6 +61,28 @@ final class DatabaseMigrationTest extends TestCase
         self::assertSame([], $runner->migrate([]));
     }
 
+    public function testMigrationStatusReportsPendingAppliedAndMissingMigrations(): void
+    {
+        $first = new DatabaseTestCreateProductsMigration();
+        $second = new DatabaseTestAddCategoryMigration();
+        $runner = new MigrationRunner($this->connection);
+        $runner->migrate([
+            'create_products' => $first,
+            'add_category' => $second,
+        ]);
+
+        $status = $runner->status([
+            'create_products' => $first,
+            'add_category' => $second,
+            'pending_migration' => new DatabaseTestFailingMigration(),
+        ]);
+
+        self::assertSame('create_products', $status[0]['name']);
+        self::assertTrue($status[0]['applied']);
+        self::assertTrue($status[1]['applied']);
+        self::assertFalse($status[2]['applied']);
+    }
+
     public function testSeederRunsAtomically(): void
     {
         (new SchemaBuilder($this->connection))->createTable('items', static function ($table): void {

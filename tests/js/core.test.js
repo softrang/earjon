@@ -236,3 +236,29 @@ test('frontend router resolves named parameters and repeated query values', () =
     router.navigate('/server');
     assert.equal(assignedUrl, 'https://earjon.example.test/server');
 });
+
+test('frontend router supports route guards and global guards', () => {
+    const window = {
+        location: new URL('https://earjon.example.test/private'),
+        history: {
+            pushState(_state, _title, path) {
+                window.location = new URL(path, window.location);
+            },
+            replaceState(_state, _title, path) {
+                window.location = new URL(path, window.location);
+            },
+        },
+    };
+    const router = new FrontendRouter({ window });
+    let authenticated = false;
+    router.beforeEach((route) => route.path === '/private' && !authenticated ? '/login' : true);
+    router.add('/private', () => {}, { mode: 'csr' });
+    router.add('/login', () => {}, { mode: 'csr' });
+
+    assert.equal(router.navigate('/private')?.path, '/login');
+    assert.equal(window.location.pathname, '/login');
+
+    authenticated = true;
+    assert.equal(router.navigate('/private')?.path, '/private');
+    assert.equal(window.location.pathname, '/private');
+});

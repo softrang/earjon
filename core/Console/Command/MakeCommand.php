@@ -20,6 +20,9 @@ final class MakeCommand implements CommandInterface
         'component' => 'Generate a native JavaScript component.',
         'migration' => 'Generate a database migration.',
         'plugin' => 'Generate an application plugin.',
+        'service' => 'Generate an application service.',
+        'provider' => 'Generate a service provider.',
+        'resource' => 'Generate an API resource controller.',
     ];
 
     public function __construct(
@@ -58,7 +61,8 @@ final class MakeCommand implements CommandInterface
         $relativePath = match ($this->type) {
             'component' => $this->component($generator, $name),
             'migration' => $this->migration($generator, $name),
-            'controller', 'model', 'middleware', 'plugin' => $this->phpClass($generator, $name),
+            'controller', 'model', 'middleware', 'plugin', 'service', 'provider', 'resource' =>
+                $this->phpClass($generator, $name),
         };
         $output->writeln('Created ' . $relativePath);
 
@@ -88,6 +92,18 @@ final class MakeCommand implements CommandInterface
             'plugin' => [
                 'app/Plugins',
                 $this->pluginTemplate($class, 'App\\Plugins' . $namespaceSuffix),
+            ],
+            'service' => [
+                'app/Services',
+                $this->serviceTemplate($class, 'App\\Services' . $namespaceSuffix),
+            ],
+            'provider' => [
+                'app/Providers',
+                $this->providerTemplate($class, 'App\\Providers' . $namespaceSuffix),
+            ],
+            'resource' => [
+                'app/Controllers',
+                $this->resourceTemplate($class, 'App\\Controllers' . $namespaceSuffix),
             ],
         };
         $relativePath = $directory . ($subPath === '' ? '' : '/' . $subPath) . '/' . $class . '.php';
@@ -215,6 +231,48 @@ final class MakeCommand implements CommandInterface
             . "    public function process(Request \$request, RequestHandlerInterface \$handler): Response\n"
             . "    {\n"
             . "        return \$handler->handle(\$request);\n"
+            . "    }\n"
+            . "}\n";
+    }
+
+    private function serviceTemplate(string $class, string $namespace): string
+    {
+        return "<?php\n\ndeclare(strict_types=1);\n\nnamespace {$namespace};\n\n"
+            . "final class {$class}\n"
+            . "{\n"
+            . "}\n";
+    }
+
+    private function providerTemplate(string $class, string $namespace): string
+    {
+        return "<?php\n\ndeclare(strict_types=1);\n\nnamespace {$namespace};\n\n"
+            . "use Earjon\\Application\\ServiceProviderInterface;\n"
+            . "use Earjon\\Container\\ContainerInterface;\n\n"
+            . "final class {$class} implements ServiceProviderInterface\n"
+            . "{\n"
+            . "    public function register(ContainerInterface \$container): void\n"
+            . "    {\n"
+            . "    }\n\n"
+            . "    public function boot(ContainerInterface \$container): void\n"
+            . "    {\n"
+            . "    }\n"
+            . "}\n";
+    }
+
+    private function resourceTemplate(string $class, string $namespace): string
+    {
+        return "<?php\n\ndeclare(strict_types=1);\n\nnamespace {$namespace};\n\n"
+            . "use Earjon\\Api\\ApiResponder;\n"
+            . "use Earjon\\Http\\Request;\n"
+            . "use Earjon\\Http\\Response;\n\n"
+            . "final class {$class}\n"
+            . "{\n"
+            . "    public function __construct(private readonly ApiResponder \$responder = new ApiResponder())\n"
+            . "    {\n"
+            . "    }\n\n"
+            . "    public function index(Request \$request): Response\n"
+            . "    {\n"
+            . "        return \$this->responder->success([]);\n"
             . "    }\n"
             . "}\n";
     }

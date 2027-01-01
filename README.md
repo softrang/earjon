@@ -490,9 +490,9 @@ use Earjon\Database\ORM\Model;
 
 final class User extends Model
 {
-    protected string $table = 'users';
+    protected static ?string $table = 'users';
 
-    protected array $fillable = [
+    protected static array $fillable = [
         'name',
         'email',
     ];
@@ -1293,7 +1293,7 @@ The bundled queue and rate-limit implementations are process-local.
 
 Production applications requiring persistent background jobs or multiple workers must provide durable queue and shared rate-limit adapters.
 
-A mail subsystem is not currently implemented.
+Mail message, attachment, array transport, and SMTP transport foundations are implemented. SMTP delivery still requires server-specific configuration and integration testing.
 
 ---
 
@@ -1304,6 +1304,24 @@ Additional technical documentation and project policies are available in the rep
 | Document | Description |
 |---|---|
 | [Architecture Overview](docs/architecture.md) | Framework architecture and design |
+| [Installation](docs/installation.md) | Source checkout and Composer installation |
+| [Getting Started](docs/getting-started.md) | Create and run an EARJON application |
+| [Routing](docs/routing.md) | Routes, parameters, groups and middleware |
+| [Controllers](docs/controllers.md) | Controller dispatch and dependencies |
+| [Middleware](docs/middleware.md) | Custom middleware implementation |
+| [Database](docs/database.md) | Connections and query builder |
+| [ORM](docs/orm.md) | Models, relationships and scopes |
+| [Migrations](docs/migrations.md) | Migration and rollback operations |
+| [Authentication](docs/authentication.md) | Sessions, recovery and API tokens |
+| [Security](docs/security.md) | Security middleware and authorization |
+| [Frontend Runtime](docs/frontend-runtime.md) | Components, reactivity and hydration |
+| [Components](docs/components.md) | Component definitions and lifecycle |
+| [CLI](docs/cli.md) | Command catalog and generators |
+| [Testing](docs/testing.md) | Unit, integration and quality commands |
+| [Deployment](docs/deployment.md) | Web-server and production boundaries |
+| [API](docs/api.md) | API response and documentation tools |
+| [Infrastructure](docs/infrastructure.md) | Queue, cache, mail, storage and events |
+| [Developer Tools](docs/developer-tools.md) | Profiling, debugging and testing helpers |
 | [Changelog](CHANGELOG.md) | Project changes and development history |
 | [Release Checklist](docs/release-checklist.md) | Release preparation requirements |
 | [Security Policy](SECURITY.md) | Security reporting guidelines |
@@ -1327,7 +1345,7 @@ EARJON is actively evolving. The following limitations should be considered befo
 4. The default queue implementation is in-memory and non-durable.
 5. The default rate-limit store is process-local.
 6. Persistent queue and shared rate-limit adapters must be implemented separately.
-7. The mail subsystem is not currently implemented.
+7. The mail subsystem is implemented as adapter foundations; real SMTP delivery requires integration verification.
 8. Production deployment requires explicit security middleware configuration.
 9. The generated application scaffold requires environment-specific production configuration.
 

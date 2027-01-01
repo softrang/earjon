@@ -23,6 +23,7 @@ final class Route
     private string $pattern;
     private string $signature;
     private RenderingMode $renderingMode = RenderingMode::SSR;
+    private array $metadata = [];
 
     /**
      * @param list<string> $methods
@@ -70,6 +71,25 @@ final class Route
     public function renderingMode(): RenderingMode
     {
         return $this->renderingMode;
+    }
+
+    /** @param array<string, mixed> $metadata */
+    public function metadata(array $metadata): self
+    {
+        $this->metadata = $metadata;
+
+        return $this;
+    }
+
+    public function meta(string $name, mixed $default = null): mixed
+    {
+        return $this->metadata[$name] ?? $default;
+    }
+
+    /** @return array<string, mixed> */
+    public function metadataAll(): array
+    {
+        return $this->metadata;
     }
 
     /** @return Closure|array|string */

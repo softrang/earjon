@@ -133,6 +133,46 @@ final class MigrationRunner
 
     /**
      * @param iterable<MigrationInterface>|array<string, MigrationInterface> $migrations
+     * @return list<array{name: string, applied: bool, batch: ?int}>
+     */
+    public function status(iterable $migrations): array
+    {
+        $this->ensureRepository();
+        $available = $this->normalizeMigrations($migrations);
+        $rows = $this->connection->select(
+            'SELECT migration, batch FROM '
+                . $this->connection->driver()->quoteIdentifier(self::TABLE)
+        );
+        $applied = [];
+        foreach ($rows as $row) {
+            $applied[(string) $row['migration']] = (int) $row['batch'];
+        }
+
+        $status = [];
+        foreach (array_keys($available) as $name) {
+            $batch = $applied[$name] ?? null;
+            $status[] = [
+                'name' => $name,
+                'applied' => $batch !== null,
+                'batch' => $batch,
+            ];
+        }
+        foreach ($applied as $name => $batch) {
+            if (!isset($available[$name])) {
+                $status[] = [
+                    'name' => $name,
+                    'applied' => true,
+                    'batch' => $batch,
+                    'missing' => true,
+                ];
+            }
+        }
+
+        return $status;
+    }
+
+    /**
+     * @param iterable<MigrationInterface>|array<string, MigrationInterface> $migrations
      * @return array<string, MigrationInterface>
      */
     private function normalizeMigrations(iterable $migrations): array

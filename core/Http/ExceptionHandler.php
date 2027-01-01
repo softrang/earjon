@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 namespace Earjon\Http;
 
+use Earjon\Application\ErrorLogLogger;
+use Earjon\Application\LoggerInterface;
 use Closure;
-use RuntimeException;
 use Throwable;
 
 final class ExceptionHandler
 {
     private readonly Closure $logger;
 
-    /** @param null|callable(Throwable): void $logger */
-    public function __construct(?callable $logger = null)
+    /**
+     * @param null|callable(Throwable): void|LoggerInterface $logger
+     */
+    public function __construct(callable|LoggerInterface|null $logger = null)
     {
-        $this->logger = $logger === null
-            ? static function (Throwable $exception): void {
-                if (!error_log((string) $exception)) {
-                    throw new RuntimeException('The request exception could not be written to the PHP error log.', 0, $exception);
-                }
+        if ($logger === null) {
+            $logger = new ErrorLogLogger();
+        }
+        $this->logger = $logger instanceof LoggerInterface
+            ? static function (Throwable $exception) use ($logger): void {
+                $logger->log($exception);
             }
             : Closure::fromCallable($logger);
     }

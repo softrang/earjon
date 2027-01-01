@@ -34,4 +34,13 @@ final class MySqlDriver extends AbstractDriver
 
         return $sql;
     }
+
+    public function tableExistsQuery(string $table): array
+    {
+        return [
+            'SELECT TABLE_NAME FROM information_schema.tables '
+                . 'WHERE table_schema = DATABASE() AND table_name = :table',
+            [':table' => $table],
+        ];
+    }
 }

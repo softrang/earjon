@@ -12,6 +12,7 @@ use Earjon\Console\Generator\FileGenerator;
 use Earjon\Console\Generator\ProjectGenerator;
 use Earjon\Console\OutputInterface;
 use Earjon\Console\ProcessRunner;
+use Earjon\Console\StreamOutput;
 use Earjon\Console\ProjectContext;
 use Earjon\Console\Command\ServeCommand;
 use Earjon\Plugin\AbstractPlugin;
@@ -121,6 +122,16 @@ final class ConsolePluginTest extends TestCase
         $plugin->execute(CommandInput::parse(['ReportingPlugin']), $output);
         $pluginFile = $root . DIRECTORY_SEPARATOR . 'app/Plugins/ReportingPlugin.php';
         token_get_all((string) file_get_contents($pluginFile), TOKEN_PARSE);
+
+        foreach (['service' => 'SupportService', 'provider' => 'SupportProvider', 'resource' => 'UserResource'] as $type => $name) {
+            (new MakeCommand($type, $root))->execute(
+                CommandInput::parse([$name]),
+                $output
+            );
+        }
+        self::assertFileExists($root . DIRECTORY_SEPARATOR . 'app/Services/SupportService.php');
+        self::assertFileExists($root . DIRECTORY_SEPARATOR . 'app/Providers/SupportProvider.php');
+        self::assertFileExists($root . DIRECTORY_SEPARATOR . 'app/Controllers/UserResource.php');
 
         $this->expectException(LogicException::class);
         $controller->execute(CommandInput::parse(['Admin/UsersController']), $output);
@@ -305,6 +316,19 @@ final class ConsolePluginTest extends TestCase
             7,
             (new ProcessRunner())->run([PHP_BINARY, '-r', 'exit(7);'], getcwd() ?: sys_get_temp_dir())
         );
+    }
+
+    public function testStreamOutputSupportsColorsAndProgress(): void
+    {
+        $stream = fopen('php://temp', 'w+');
+        self::assertIsResource($stream);
+        $output = new StreamOutput($stream, true);
+        $output->success('Created');
+        $output->progress(2, 2);
+        rewind($stream);
+        $rendered = stream_get_contents($stream);
+        self::assertStringContainsString('Created', (string) $rendered);
+        self::assertStringContainsString('100%', (string) $rendered);
     }
 
     public function testServeCommandRejectsUnsafeHostValuesBeforeStartingAProcess(): void

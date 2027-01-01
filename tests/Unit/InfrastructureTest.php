@@ -15,6 +15,15 @@ use Earjon\Queue\InMemoryQueue;
 use Earjon\Queue\JobInterface;
 use Earjon\Queue\QueueManager;
 use Earjon\Queue\QueueServiceProvider;
+use Earjon\Queue\RetryableJobInterface;
+use Earjon\Queue\InMemoryFailedJobStore;
+use Earjon\Mail\ArrayMailTransport;
+use Earjon\Mail\MailAttachment;
+use Earjon\Mail\MailMessage;
+use Earjon\Mail\Mailer;
+use Earjon\Cache\CacheTagManager;
+use Earjon\Cache\FileAtomicLock;
+use Earjon\Events\EventSubscriberInterface;
 use Earjon\Storage\FilesystemInterface;
 use Earjon\Storage\FilesystemServiceProvider;
 use Earjon\Storage\LocalFilesystem;
@@ -212,6 +221,97 @@ final class InfrastructureTest extends TestCase
         }
     }
 
+    public function testCacheTagsAndAtomicLocksWorkWithFileAdapters(): void
+    {
+        $store = new FileCacheStore($this->temporaryDirectory());
+        $tagged = new CacheTagManager($store, ['users', 'public']);
+        $tagged->put('user:1', ['name' => 'Ada'], 60);
+        $tagged->put('user:2', ['name' => 'Grace'], 60);
+
+        self::assertSame(['name' => 'Ada'], $store->get('user:1'));
+        self::assertGreaterThanOrEqual(1, $tagged->invalidate());
+        self::assertFalse($store->has('user:1'));
+        self::assertFalse($store->has('user:2'));
+
+        $lock = new FileAtomicLock($this->temporaryDirectory());
+        self::assertTrue($lock->acquire('report:1', 60));
+        self::assertFalse($lock->acquire('report:1', 60));
+        self::assertTrue($lock->release('report:1'));
+        self::assertFalse($lock->isLocked('report:1'));
+    }
+
+    public function testMailMessagesAttachmentsAndArrayTransportWork(): void
+    {
+        $transport = new ArrayMailTransport();
+        $mailer = new Mailer($transport);
+        $message = new MailMessage(
+            'Test subject',
+            ['ada@example.test'],
+            'Plain text',
+            '<p>HTML</p>',
+            [new MailAttachment('report.txt', 'report', 'text/plain')]
+        );
+        $mailer->send($message);
+
+        self::assertSame([$message], $transport->messages());
+
+        try {
+            new MailMessage(
+                "subject\r\nBcc: attacker@example.test",
+                ['ada@example.test'],
+                'Plain text'
+            );
+            self::fail('Mail subjects must not contain header line breaks.');
+        } catch (InvalidArgumentException) {
+            self::assertTrue(true);
+        }
+
+        try {
+            new MailMessage(
+                'Test subject',
+                ['ada@example.test'],
+                'Plain text',
+                null,
+                [],
+                ["X-Test\r\nBcc" => 'invalid']
+            );
+            self::fail('Mail headers must not contain invalid names or line breaks.');
+        } catch (InvalidArgumentException) {
+            self::assertTrue(true);
+        }
+    }
+
+    public function testRetryableQueueJobsAndFailedJobStoreAreSupported(): void
+    {
+        $processed = new Phase9ProcessedJobs();
+        $queue = new InMemoryQueue();
+        $failed = new InMemoryFailedJobStore();
+        $manager = new QueueManager($queue, $failed);
+        $job = new Phase9RetryableJob($processed);
+        $manager->dispatch($job);
+
+        self::assertTrue($manager->runNext());
+        self::assertTrue($manager->runNext());
+        self::assertCount(0, $failed->all());
+        self::assertSame(['retry'], $processed->jobs);
+    }
+
+    public function testEventSubscribersRegisterListeners(): void
+    {
+        Phase9EventSubscriber::$calls = 0;
+        $dispatcher = new EventDispatcher();
+        $subscriber = new Phase9EventSubscriber();
+        $dispatcher->subscribe($subscriber);
+        $calls = [];
+        $dispatcher->listen(Phase9Event::class, static function (object $event) use (&$calls): void {
+            $calls[] = 'second';
+        });
+
+        $dispatcher->dispatch(new Phase9Event());
+        self::assertSame(1, Phase9EventSubscriber::$calls);
+        self::assertSame(['second'], $calls);
+    }
+
     public function testFilesystemProviderRegistersTheConfiguredAdapter(): void
     {
         $application = new Application();
@@ -271,5 +371,50 @@ final class Phase9FailingJob implements JobInterface
     public function handle(): void
     {
         throw new RuntimeException('Job failure should propagate.');
+    }
+}
+
+final class Phase9RetryableJob implements RetryableJobInterface
+{
+    private int $attempt = 0;
+
+    public function __construct(private readonly Phase9ProcessedJobs $processed)
+    {
+    }
+
+    public function handle(): void
+    {
+        $this->attempt++;
+        if ($this->attempt === 1) {
+            throw new RuntimeException('Retry once.');
+        }
+        $this->processed->jobs[] = 'retry';
+    }
+
+    public function maxAttempts(): int
+    {
+        return 2;
+    }
+
+    public function retryDelaySeconds(): int
+    {
+        return 0;
+    }
+
+    public function timeoutSeconds(): ?int
+    {
+        return 30;
+    }
+}
+
+final class Phase9EventSubscriber implements EventSubscriberInterface
+{
+    public static int $calls = 0;
+
+    public function subscribe(EventDispatcher $dispatcher): void
+    {
+        $dispatcher->listen(Phase9Event::class, static function (): void {
+            self::$calls++;
+        });
     }
 }

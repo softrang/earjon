@@ -13,7 +13,8 @@ final class QueryExecuted
         public readonly string $sql,
         public readonly array $bindings,
         public readonly float $durationMilliseconds,
-        public readonly int $rowCount
+        public readonly int $rowCount,
+        public readonly bool $slow = false
     ) {
     }
 }

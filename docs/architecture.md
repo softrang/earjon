@@ -2,6 +2,16 @@
 
 EARJON is organized as a PHP framework core with an independent, dependency-free JavaScript ES-module engine. The PHP package uses the `Earjon\` PSR-4 namespace and keeps framework services under `core/`. The frontend engine is exposed from `js/core/index.js`.
 
+## Phase 2 application and HTTP contracts
+
+- `Application` exposes a `ConfigurationRepository`, provider lifecycle hooks, and one-shot termination callbacks.
+- `EnvironmentLoader` remains responsible for loading `.env`-style values without overriding process environment variables.
+- `LoggerInterface` and `ErrorLogLogger` provide an application-facing exception logging contract for `ExceptionHandler`.
+- `Request` provides immutable attributes, headers, query parameters, cookies, server parameters, uploaded-file entries, client IP, and secure-protocol state.
+- `TrustedProxy` only accepts forwarded client IP and protocol values when the immediate peer is in a configured trusted IP/CIDR range.
+- `Response` can attach secure `Cookie` objects and expose serialized `Set-Cookie` values.
+- Uploaded files are represented by `UploadedFile`; applications must use the framework storage or upload-validation APIs before moving untrusted content.
+
 ## Request and application lifecycle
 
 1. `Application` creates the dependency container, registers service providers, then boots them. Providers register bindings before boot hooks run.

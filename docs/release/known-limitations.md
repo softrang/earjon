@@ -17,7 +17,7 @@ Findings below describe the audited checkout as of 2026-12-16. Statuses use the 
 - **WARNING — Basic ORM scope:** The ORM provides active-record persistence, fillable attributes, basic `hasMany`/`belongsTo`, pagination, timestamps, and soft deletes. It is not a feature-complete ORM.
 - **WARNING — In-memory infrastructure:** The bundled queue is process-local, non-durable, and has no retry mechanism. The bundled rate-limit store is process-local and is not shared across workers.
 - **WARNING — Adapter coverage:** Bundled storage is local filesystem only; authentication requires application-supplied user/provider implementations. No durable queue or distributed rate-limit backend is included.
-- **WARNING — Missing mail subsystem:** No mail module or mail transport implementation is present. Applications requiring mail must provide and test a separate transport integration.
+- **WARNING — Mail foundations require integration verification:** Mail message, attachment, array transport, and SMTP transport classes exist. Real SMTP delivery and hosted mail-provider integration remain unverified.
 
 ## Configuration and deployment
 

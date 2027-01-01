@@ -19,6 +19,9 @@ final class Request
      * @param array<string, string> $headers
      * @param array<string, mixed> $queryParams
      * @param array<string, mixed> $attributes
+     * @param array<string, string> $cookies
+     * @param array<string, mixed> $uploadedFiles
+     * @param array<string, mixed> $server
      */
     public function __construct(
         string $method,
@@ -26,7 +29,10 @@ final class Request
         array $headers = [],
         private readonly string $body = '',
         private readonly array $queryParams = [],
-        private array $attributes = []
+        private array $attributes = [],
+        private readonly array $cookies = [],
+        private readonly array $uploadedFiles = [],
+        private readonly array $server = []
     ) {
         $normalizedMethod = strtoupper($method);
         if (!preg_match('/^[A-Z]+$/D', $normalizedMethod)) {
@@ -56,7 +62,10 @@ final class Request
         string $method,
         string $uri,
         array $headers = [],
-        string $body = ''
+        string $body = '',
+        array $cookies = [],
+        array $server = [],
+        array $uploadedFiles = []
     ): self {
         $parts = parse_url($uri);
         if ($parts === false) {
@@ -68,7 +77,66 @@ final class Request
             parse_str($parts['query'], $queryParams);
         }
 
-        return new self($method, $parts['path'] ?? '/', $headers, $body, $queryParams);
+        return new self(
+            $method,
+            $parts['path'] ?? '/',
+            $headers,
+            $body,
+            $queryParams,
+            [],
+            $cookies,
+            $uploadedFiles,
+            $server
+        );
+    }
+
+    public static function fromGlobals(): self
+    {
+        $server = $_SERVER;
+        $headers = [];
+        if (function_exists('getallheaders')) {
+            $systemHeaders = getallheaders();
+            if (is_array($systemHeaders)) {
+                foreach ($systemHeaders as $name => $value) {
+                    if (is_string($name) && is_string($value)) {
+                        $headers[$name] = $value;
+                    }
+                }
+            }
+        }
+        foreach ($server as $name => $value) {
+            if (is_string($name) && is_string($value) && str_starts_with($name, 'HTTP_')) {
+                $headers[str_replace('_', '-', substr($name, 5))] = $value;
+            }
+        }
+        foreach (['CONTENT_TYPE', 'CONTENT_LENGTH'] as $name) {
+            if (isset($server[$name]) && is_string($server[$name])) {
+                $headers[$name === 'CONTENT_TYPE' ? 'Content-Type' : 'Content-Length'] = $server[$name];
+            }
+        }
+
+        $uri = is_string($server['REQUEST_URI'] ?? null) ? $server['REQUEST_URI'] : '/';
+        $method = is_string($server['REQUEST_METHOD'] ?? null) ? $server['REQUEST_METHOD'] : 'GET';
+        $body = file_get_contents('php://input');
+        if ($body === false) {
+            $body = '';
+        }
+        $cookies = [];
+        foreach ($_COOKIE as $name => $value) {
+            if (is_string($name) && is_string($value)) {
+                $cookies[$name] = $value;
+            }
+        }
+
+        return self::create(
+            $method,
+            $uri,
+            $headers,
+            $body,
+            $cookies,
+            $server,
+            self::normalizeUploadedFiles($_FILES)
+        );
     }
 
     public function method(): string
@@ -95,6 +163,62 @@ final class Request
     public function body(): string
     {
         return $this->body;
+    }
+
+    public function cookie(string $name, mixed $default = null): mixed
+    {
+        return $this->cookies[$name] ?? $default;
+    }
+
+    /** @return array<string, string> */
+    public function cookies(): array
+    {
+        return $this->cookies;
+    }
+
+    public function uploadedFile(string $name): mixed
+    {
+        return $this->uploadedFiles[$name] ?? null;
+    }
+
+    /** @return array<string, mixed> */
+    public function uploadedFiles(): array
+    {
+        return $this->uploadedFiles;
+    }
+
+    public function server(string $name, mixed $default = null): mixed
+    {
+        return $this->server[$name] ?? $default;
+    }
+
+    /** @return array<string, mixed> */
+    public function serverParams(): array
+    {
+        return $this->server;
+    }
+
+    public function clientIp(?string $default = null): ?string
+    {
+        $ip = $this->attribute('_client_ip');
+        if (is_string($ip)) {
+            return $ip;
+        }
+        $ip = $this->server('REMOTE_ADDR');
+
+        return is_string($ip) ? $ip : $default;
+    }
+
+    public function isSecure(): bool
+    {
+        $scheme = $this->attribute('_scheme');
+        if (is_string($scheme)) {
+            return strtolower($scheme) === 'https';
+        }
+
+        $https = $this->server('HTTPS');
+
+        return is_string($https) && strtolower($https) !== 'off' && $https !== '';
     }
 
     /**
@@ -167,6 +291,54 @@ final class Request
         $parameters = $this->attribute('_route_parameters', []);
 
         return is_array($parameters) ? $parameters : [];
+    }
+
+    /** @param array<string, mixed> $files */
+    private static function normalizeUploadedFiles(array $files): array
+    {
+        $normalized = [];
+        foreach ($files as $name => $definition) {
+            if (!is_string($name) || !is_array($definition)) {
+                continue;
+            }
+            if (array_key_exists('name', $definition)
+                && is_string($definition['name'])
+                && array_key_exists('tmp_name', $definition)
+                && is_string($definition['tmp_name'])) {
+                $normalized[$name] = new UploadedFile(
+                    $definition['name'],
+                    $definition['tmp_name'],
+                    is_int($definition['error'] ?? null) ? $definition['error'] : UPLOAD_ERR_NO_FILE,
+                    is_string($definition['type'] ?? null) ? $definition['type'] : null,
+                    is_int($definition['size'] ?? null) ? $definition['size'] : 0
+                );
+                continue;
+            }
+
+            $names = $definition['name'] ?? null;
+            $temporaryPaths = $definition['tmp_name'] ?? null;
+            $errors = $definition['error'] ?? null;
+            $types = $definition['type'] ?? null;
+            $sizes = $definition['size'] ?? null;
+            if (is_array($names) && is_array($temporaryPaths)) {
+                $entries = [];
+                foreach ($names as $index => $fileName) {
+                    if (!is_string($fileName) || !isset($temporaryPaths[$index]) || !is_string($temporaryPaths[$index])) {
+                        continue;
+                    }
+                    $entries[$index] = new UploadedFile(
+                        $fileName,
+                        $temporaryPaths[$index],
+                        is_array($errors) && is_int($errors[$index] ?? null) ? $errors[$index] : UPLOAD_ERR_NO_FILE,
+                        is_array($types) && is_string($types[$index] ?? null) ? $types[$index] : null,
+                        is_array($sizes) && is_int($sizes[$index] ?? null) ? $sizes[$index] : 0
+                    );
+                }
+                $normalized[$name] = array_values($entries);
+            }
+        }
+
+        return $normalized;
     }
 
     private static function normalizePath(string $path): string
